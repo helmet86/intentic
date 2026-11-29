@@ -225,19 +225,38 @@ test.each(["claude-code", "codex", "opencode"] as const)("an endpoint effort is 
     expect(reasonedEndpointSpec(sandbox.logger, omit, { ...spec, effort: "27b" })).toEqual({ ok: true, spec });
 });
 
-test("a legacy endpoint drops unknown effort with a warning, while known effort still travels", async () => {
-    const sandbox = await withEndpoint(services({ config: withTranslator, ...endpointCatalog(["qwen"]) }), "lab", {
-        baseUrl: "http://lab.test/v1",
-        protocol: "openai",
-    });
-    const route = await routed(sandbox, "endpoint/lab", "claude-code");
+test.each([
+    ["claude-code", ["low"]],
+    ["codex", ["low", "minimal", "ultra"]],
+    ["opencode", ["low", "minimal", "ultra"]],
+    ["muse", ["low", "minimal", "ultra", "none"]],
+] as const)("an unprofiled endpoint keeps only the legacy effort tiers sendable on %s", (loop, accepted) => {
+    const route = { provider: "endpoint/lab", loop, model: "lab/qwen" } as const;
     const warn = jest.fn();
     const spec = { prompt: "Hello", cwd: "/work" };
-    expect(reasonedEndpointSpec({ warn }, route, { ...spec, effort: "27b" })).toEqual({ ok: true, spec });
-    expect(warn.mock.calls).toEqual([
-        [{ provider: "endpoint/lab", model: "lab/qwen", effort: "27b" }, "endpoint: ignored an unknown effort without a reasoning profile"],
-    ]);
-    expect(reasonedEndpointSpec({ warn }, route, { ...spec, effort: "low" })).toEqual({ ok: true, spec: { ...spec, effort: "low" } });
+    const efforts = ["low", "minimal", "ultra", "none", "27b"] as const;
+    const accepts = (effort: string) => accepted.some((tier) => tier === effort);
+    for (const effort of efforts) {
+        expect(reasonedEndpointSpec({ warn }, route, { ...spec, effort })).toEqual({
+            ok: true,
+            spec: accepts(effort) ? { ...spec, effort } : spec,
+        });
+    }
+    expect(warn.mock.calls).toEqual(
+        efforts.filter((effort) => !accepts(effort)).map((effort) => [
+            { provider: "endpoint/lab", model: "lab/qwen", effort },
+            "endpoint: ignored an unknown effort without a reasoning profile",
+        ]),
+    );
+});
+
+test("an empty inherit policy preserves effort on the existing path", () => {
+    const route = { provider: "endpoint/lab", loop: "codex", model: "lab/qwen" } as const;
+    const warn = jest.fn();
+    const spec = { prompt: "Hello", cwd: "/work", effort: "ultra" };
+    const endpointEffort = { effortMode: "inherit" as const, allowedEfforts: [] };
+    expect(reasonedEndpointSpec({ warn }, { ...route, endpointEffort }, spec)).toEqual({ ok: true, spec });
+    expect(warn.mock.calls).toEqual([]);
 });
 
 test("an OpenCode endpoint override can toggle supported thinking even when effort is omitted", () => {

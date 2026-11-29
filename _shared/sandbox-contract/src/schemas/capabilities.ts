@@ -248,10 +248,23 @@ const RESERVED_TEMPLATE_KEYS = new Set([
     "max_tokens",
     "max_completion_tokens",
     "reasoning_effort",
+    "add_generation_prompt",
+    "bos_token",
+    "eos_token",
     "__proto__",
     "constructor",
     "prototype",
 ]);
+
+const TEMPLATE_ARGS_MAX_BYTES = 16 * 1024;
+const TEMPLATE_ARGS_MAX_DEPTH = 4;
+
+const withinTemplateDepth = (value: unknown, depth: number): boolean => {
+    if (value === null || typeof value !== "object") {
+        return true;
+    }
+    return depth > 0 && Object.values(value).every((child) => withinTemplateDepth(child, depth - 1));
+};
 
 const EndpointReasoningOptionsSchema = z.strictObject({
     effortMode: z.enum(["inherit", "omit"]).optional(),
@@ -267,10 +280,16 @@ const EndpointReasoningOptionsSchema = z.strictObject({
     thinking: z.enum(["inherit", "on", "off"]).optional(),
     budgetTokens: z.int().positive().optional(),
     chatTemplateKwargs: z
-        .record(z.string(), z.json())
+        .record(z.string(), z.unknown())
+        .refine((kwargs) => withinTemplateDepth(kwargs, TEMPLATE_ARGS_MAX_DEPTH), "Chat template arguments can be nested up to 4 levels")
         .refine(
             (kwargs) => Object.keys(kwargs).every((key) => !RESERVED_TEMPLATE_KEYS.has(key)),
-            "Chat template arguments cannot use reserved request fields",
+            "Chat template arguments cannot use reserved request or template fields",
+        )
+        .pipe(z.record(z.string(), z.json()))
+        .refine(
+            (kwargs) => new TextEncoder().encode(JSON.stringify(kwargs)).length <= TEMPLATE_ARGS_MAX_BYTES,
+            "Chat template arguments must fit in 16 KiB",
         )
         .optional(),
 });

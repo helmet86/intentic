@@ -197,7 +197,17 @@ test("profile changes reapply to cached discovery and never become stale persist
             "model/a": { efforts: ["high"], endpointReasoning: { effortMode: "inherit", thinking: "on" } },
             "model/b": { efforts: [], endpointReasoning: { effortMode: "omit" } },
         });
-        expect((await catalog.models("local", base)).models.map((row) => row.endpointReasoning)).toEqual([undefined, undefined]);
+        const baseline = await catalog.models("local", base);
+        expect(baseline.models.map((row) => row.endpointReasoning)).toEqual([undefined, undefined]);
+        const inherited = await catalog.models("local", {
+            ...base,
+            reasoning: { models: { "model/a": { allowedEfforts: [], thinking: "on" } } },
+        });
+        expect(inherited.models).toEqual(
+            baseline.models.map((model) =>
+                model.id === "model/a" ? { ...model, endpointReasoning: { effortMode: "inherit", thinking: "on" } } : model,
+            ),
+        );
         expect(await readFile(join(dir, "local.json"), "utf8")).not.toContain("endpointReasoning");
     } finally {
         await rm(dir, { recursive: true, force: true });

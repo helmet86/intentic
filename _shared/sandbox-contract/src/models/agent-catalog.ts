@@ -251,26 +251,39 @@ export const modelsFor = (provider: AgentProvider): CatalogOption[] => {
     return [];
 };
 
-// Every reasoning tier a catalog row's `efforts` may name, weakest first. One vocabulary for every provider, so the
-// picker can label and order a ladder it has never seen; a provider spelling a rung its own way translates on the way
-// in, at the adapter that read it.
 /** Defaults overlaid by the exact served ID. Lists and template argument objects replace as a whole. */
 export const endpointReasoningFor = (profile: EndpointReasoningProfile | undefined, modelId: string) => {
     if (profile === undefined) {
         return undefined;
     }
     const override = profile.models !== undefined && Object.hasOwn(profile.models, modelId) ? profile.models[modelId] : undefined;
+    if (profile.defaults === undefined && override === undefined) {
+        return undefined;
+    }
     const options = { ...profile.defaults, ...override };
     return {
-        effortMode: options.effortMode ?? "inherit",
+        effortMode: options.effortMode ?? ("inherit" as const),
         allowedEfforts: [...new Set(options.allowedEfforts ?? [])],
-        thinking: options.thinking ?? "inherit",
+        thinking: options.thinking ?? ("inherit" as const),
         budgetTokens: options.budgetTokens,
         chatTemplateKwargs: options.chatTemplateKwargs,
-    } satisfies EndpointEffortPolicy & Record<string, unknown>;
+    };
 };
 
+/** An empty inherited ladder leaves the endpoint's existing effort handling in place. */
+export const hasEndpointEffortPolicy = (policy: EndpointEffortPolicy | undefined): boolean =>
+    policy !== undefined && (policy.effortMode === "omit" || policy.allowedEfforts.length > 0);
+
+// Every reasoning tier a catalog row's `efforts` may name, weakest first. One vocabulary for every provider, so the
+// picker can label and order a ladder it has never seen; a provider spelling a rung its own way translates on the way
+// in, at the adapter that read it.
 export const EFFORT_TIERS: readonly string[] = ["minimal", "low", "medium", "high", "xhigh", "max", "ultra"];
+
+// The Claude Agent SDK's EffortLevel vocabulary.
+const CLAUDE_EFFORTS = { low: true, medium: true, high: true, xhigh: true, max: true } as const;
+
+export const canSendEffort = (loop: AgentLoop, effort: string): boolean =>
+    loop === "claude-code" ? Object.hasOwn(CLAUDE_EFFORTS, effort) : EFFORT_TIERS.includes(effort) || (loop === "muse" && effort === "none");
 
 // Filters exactly one pair: Claude's `max` with thinking explicitly false, the one combination Anthropic's API refuses
 // (400). Absent thinking is not off; the model's own default answers, every other tier or provider passes through.

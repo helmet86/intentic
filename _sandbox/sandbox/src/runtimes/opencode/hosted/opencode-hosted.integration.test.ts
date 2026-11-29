@@ -147,7 +147,7 @@ beforeAll(async () => {
     ];
     const reasoning = endpointReasoningFor(
         {
-            defaults: { allowedEfforts: ["deep"], thinking: "off", budgetTokens: 512, chatTemplateKwargs: { custom_flag: true } },
+            defaults: { allowedEfforts: ["deep"], thinking: "off", budgetTokens: 512, chatTemplateKwargs: { custom_flag: true, enable_thinking: true } },
         },
         "local-test",
     )!;

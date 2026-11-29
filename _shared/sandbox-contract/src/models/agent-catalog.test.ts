@@ -624,9 +624,10 @@ test("endpoint reasoning inherits fields and replaces containers for an exact, c
         chatTemplateKwargs: { foo: true },
     });
     expect(endpointReasoningFor(undefined, "lab/main")).toBeUndefined();
+    expect(endpointReasoningFor({ models: profile.models }, "lab/main")).toBeUndefined();
 });
 
-test("existing Endpoint configs parse without a profile and reasoning arguments cannot override request fields", () => {
+test("existing endpoint configs parse and template arguments reject reserved request and template keys", () => {
     const endpoint = { baseUrl: "http://localhost:7000/v1", protocol: "openai" as const };
     expect(EndpointConfigSchema.parse(endpoint)).toEqual(endpoint);
     const parse = (defaults: unknown) => EndpointConfigSchema.safeParse({ ...endpoint, reasoning: { defaults } }).success;
@@ -635,7 +636,20 @@ test("existing Endpoint configs parse without a profile and reasoning arguments 
     expect(parse({ budgetTokens: 1.5 })).toBe(false);
     expect(parse({ allowedEfforts: ["default"] })).toBe(false);
     expect(parse({ chatTemplateKwargs: [] })).toBe(false);
-    for (const reserved of ["model", "messages", "tools", "reasoning_effort", "stream"]) {
+    for (const reserved of ["model", "messages", "tools", "reasoning_effort", "stream", "add_generation_prompt", "bos_token", "eos_token"]) {
         expect(parse({ chatTemplateKwargs: { [reserved]: "replace" } })).toBe(false);
     }
+});
+
+test("template arguments accept four container levels and at most 16 KiB of UTF-8 JSON", () => {
+    const valid = (chatTemplateKwargs: unknown) =>
+        EndpointConfigSchema.safeParse({
+            baseUrl: "http://localhost:7000/v1",
+            protocol: "openai",
+            reasoning: { defaults: { chatTemplateKwargs } },
+        }).success;
+    expect(valid({ a: [{ b: [1] }] })).toBe(true);
+    expect(valid({ a: [{ b: [[1]] }] })).toBe(false);
+    expect(valid({ a: "é".repeat(8_188) })).toBe(true);
+    expect(valid({ a: "é".repeat(8_189) })).toBe(false);
 });

@@ -1,7 +1,7 @@
 import { mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { cachedAsync } from "@intentic/base/held";
-import { endpointReasoningFor } from "@intentic/sandbox-contract/models/agent-catalog";
+import { endpointReasoningFor, hasEndpointEffortPolicy } from "@intentic/sandbox-contract/models/agent-catalog";
 import { compareUnrankedModelIds } from "@intentic/sandbox-contract/models/model-order";
 import { type EndpointConfig, LOCAL_MODELS } from "@intentic/sandbox-contract/schemas/capabilities";
 import { type HelperOnly, type Model, ModelSchema } from "@intentic/sandbox-contract/schemas/providers/provider-oauth";
@@ -263,7 +263,7 @@ export const createEndpointCatalog = (
                     }
                     return {
                         ...model,
-                        efforts: profile.effortMode === "omit" ? [] : profile.allowedEfforts,
+                        ...(hasEndpointEffortPolicy(profile) ? { efforts: profile.effortMode === "omit" ? [] : profile.allowedEfforts } : {}),
                         endpointReasoning: {
                             effortMode: profile.effortMode,
                             ...opt("thinking", config.protocol === "openai" && profile.thinking !== "inherit" ? profile.thinking : undefined),

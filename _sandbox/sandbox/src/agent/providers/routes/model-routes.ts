@@ -4,7 +4,8 @@ import type { EndpointConfig, EndpointEffortPolicy } from "@intentic/sandbox-con
 import {
     endpointIdOf,
     endpointReasoningFor,
-    EFFORT_TIERS,
+    canSendEffort,
+    hasEndpointEffortPolicy,
     loopLabel,
     loopsOf,
     PROVIDER_ACCESS,
@@ -23,7 +24,6 @@ import { endpointConfigOf } from "../../../endpoints/local-model.js";
 import type { TurnAllowance } from "../harness-credentials.js";
 import { fleetCapacityOf, type ServiceabilityDeps } from "../../../usage/serviceability/serviceability.js";
 import type { TurnSpec } from "../agent-request.js";
-import type { EffortLevel } from "@anthropic-ai/claude-agent-sdk";
 import { unnamedPlacement } from "../accounts/placement.js";
 
 // Where a model is reached, apart from which loop drives it. One answer per (provider, account, model, loop): the wire
@@ -438,16 +438,6 @@ export const endpointEffortFor = (config: EndpointConfig, model: string): Endpoi
     return profile === undefined ? undefined : { effortMode: profile.effortMode, allowedEfforts: profile.allowedEfforts };
 };
 
-// This list must match the SDK's EffortLevel exactly. Missing levels fail when the installed SDK grows.
-const CLAUDE_EFFORTS = { low: true, medium: true, high: true, xhigh: true, max: true } satisfies Record<EffortLevel, true>;
-
-const canSendEffort = (loop: AgentLoop, effort: string): boolean => {
-    if (loop === "claude-code") {
-        return Object.hasOwn(CLAUDE_EFFORTS, effort);
-    }
-    return loop === "opencode" || EFFORT_TIERS.includes(effort) || (loop === "muse" && effort === "none");
-};
-
 type ReasoningRoute = Pick<ModelRoute, "provider" | "model" | "loop" | "endpointEffort"> & Partial<Pick<ModelRoute, "wire" | "modelRow">>;
 type ReasonedSpec = { readonly ok: true; readonly spec: TurnSpec } | RouteRefusal;
 
@@ -456,13 +446,14 @@ export const reasonedEndpointSpec = (logger: Pick<Services["logger"], "warn">, r
         return { ok: true, spec };
     }
     const { effort, thinking, ...base } = spec;
-    const policy = route.endpointEffort;
-    const allowThinking = policy === undefined || (route.loop === "opencode" && route.modelRow?.endpointReasoning?.thinking !== undefined);
+    const profile = route.endpointEffort;
+    const policy = hasEndpointEffortPolicy(profile) ? profile : undefined;
+    const allowThinking = profile === undefined || (route.loop === "opencode" && route.modelRow?.endpointReasoning?.thinking !== undefined);
     const withoutEffort = { ...base, ...opt("thinking", allowThinking ? thinking : undefined) };
     if (effort === undefined || effort === "" || policy?.effortMode === "omit") {
         return { ok: true, spec: withoutEffort };
     }
-    if (policy === undefined && !Object.hasOwn(CLAUDE_EFFORTS, effort)) {
+    if (policy === undefined && !canSendEffort(route.loop, effort)) {
         logger.warn({ provider: route.provider, model: route.model, effort }, "endpoint: ignored an unknown effort without a reasoning profile");
         return { ok: true, spec: withoutEffort };
     }
@@ -474,14 +465,14 @@ export const reasonedEndpointSpec = (logger: Pick<Services["logger"], "warn">, r
             message: `Effort "${effort}" is not allowed for "${route.model}". Allowed choices are ${allowed}. Update the chat, model pin or settings that supplied the effort.`,
         };
     }
-    if (policy !== undefined && (!canSendEffort(route.loop, effort) || (route.loop === "opencode" && route.wire === "anthropic-messages"))) {
+    if (policy !== undefined && (route.loop === "opencode" ? route.wire === "anthropic-messages" : !canSendEffort(route.loop, effort))) {
         return {
             ok: false,
             code: "invalid-model-request",
             message: `${loopLabel(route.provider, route.loop)} cannot send effort "${effort}" for "${route.model}". Choose default, update the pin, or use OpenCode on an OpenAI-compatible endpoint.`,
         };
     }
-    return { ok: true, spec: policy === undefined ? spec : { ...withoutEffort, effort, endpointEffort: true } };
+    return { ok: true, spec: { ...withoutEffort, effort, ...opt("endpointEffort", policy === undefined ? undefined : (true as const)) } };
 };
 
 // The one resolver: (provider, account, model, loop) to the route that loop takes. Refuses a pair the provider does not
