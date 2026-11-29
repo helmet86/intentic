@@ -176,3 +176,14 @@ test("OpenCode's provider body surfaces a template rejection before a retry or a
     expect(executionErrorFrame(error, { provider: "intentic-route-endpoint/test", model: "local" })).toEqual(frame);
     expect(retryHandover({ error, at: 10_000, attempt: 1 }, 120_000, 0)).toEqual(frame);
 });
+
+test("a wrapped upstream 400 preserves the OpenCode content-filter result on execution and retry", () => {
+    const message = "Request blocked by content policy";
+    const error = {
+        ...failure("provider.content-filter", message, 503),
+        response: { body: JSON.stringify({ error: { message: `auth_unavailable (last upstream error: 400 ${message})` } }) },
+    };
+    const frame = { kind: "error", code: "safeguard-flagged", message } as const;
+    expect(executionErrorFrame(error, GOOGLE)).toEqual(frame);
+    expect(retryHandover({ error, at: 120_000, attempt: 1 }, 120_000, 0)).toEqual(frame);
+});

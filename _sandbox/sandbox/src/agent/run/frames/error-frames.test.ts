@@ -156,3 +156,10 @@ test("a runtime outage frame with a chat template cause is a correctable request
         message: "Chat template rendering failed",
     });
 });
+
+test("coded failures require explicit request-error wording to replace an existing code", () => {
+    const plain = { kind: "error", code: "grok-model-invalid", message: "auth_unavailable (last upstream error: 400 The model `foo` does not exist)" } as const;
+    expect(codedFailure(plain)).toEqual(plain);
+    const request = { ...plain, message: "auth_unavailable (last upstream error: 400 Unexpected reasoning effort 27b)" };
+    expect(codedFailure(request)).toEqual({ kind: "error", code: "invalid-model-request", message: "Unexpected reasoning effort 27b" });
+});

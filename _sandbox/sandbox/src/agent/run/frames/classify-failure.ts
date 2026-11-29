@@ -6,7 +6,7 @@ import type { ProviderRefusal } from "@intentic/sandbox-contract/schemas/provide
 import type { HandoffOffer } from "@intentic/sandbox-contract/schemas/providers/handoff";
 import type { TodoItem } from "@intentic/sandbox-contract/events/requests";
 import type { LimitWay, limitWayOf } from "../../models/limit-way.js";
-import { isAdminGrantedAllowanceText, isKeyRefusalText, mentionsSpentAllowance } from "../../../engines/failure-sentences.js";
+import { isAdminGrantedAllowanceText, isKeyRefusalText, mentionsSpentAllowance, withoutStderrTail } from "../../../engines/failure-sentences.js";
 import { latestOf, namedPeriod, namedReset } from "../../../usage/reset-sentences.js";
 import { OUTAGE_MAX_ATTEMPTS, type OutageState } from "../../providers/provider-health.js";
 import type { VerificationStanding } from "../../verification/agent-verification.js";
@@ -577,7 +577,7 @@ export const remintFor = (input: RoutedTurn, account: string | undefined, reques
 
 export const classifyFailure = async (event: ErrorFrame, context: FailureContext, queries: FailureQueries): Promise<FailurePlan> => {
     // A caller that counts outages re-codes first (stream-agent.ts); doing it again here is a no-op, and it covers every other.
-    const request = event.own === true ? undefined : requestRejection(event.message);
+    const request = event.own === true ? undefined : requestRejection(withoutStderrTail(event.message));
     const recoded = request === undefined ? throttleAsOutage(event, context, queries.gatewayRefused) : invalidModelRequestFrame(request);
     const asked = await namedVerification(recoded, context, queries);
     // A spent allowance's reopening, asked once: the refusal it files and the hold it books must not disagree.

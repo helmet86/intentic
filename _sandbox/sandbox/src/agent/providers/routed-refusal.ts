@@ -1,6 +1,14 @@
 import type { HarnessCredential } from "./agent-request.js";
 import { parseJsonOr } from "@intentic/base/json";
-import { isAuthFailureText, isContextOverflowText, isUnsentParameterRefusalText } from "../../engines/failure-sentences.js";
+import {
+    isAuthFailureText,
+    isContextOverflowText,
+    isKeyRefusalText,
+    isModelRefusalText,
+    isSafeguardFlagText,
+    isUnsentParameterRefusalText,
+    mentionsSpentAllowance,
+} from "../../engines/failure-sentences.js";
 
 // Distinguishes an auth refusal (a subscription that excludes the model, which the proxy then answers instantly and
 // forever) from a real outage; the harness sees both as a bare 5xx and retries either way. Reads the response body as
@@ -88,11 +96,24 @@ export const requestRejection = (body: string): string | undefined => {
     const cause = upstream ?? message;
     const detail = cause.trim().replace(BAD_REQUEST_PREFIX, "");
     const said = errorMessageOf(detail) ?? detail;
-    const terminalRefusal = TERMINAL_REFUSALS.some((marker) => detail.toLowerCase().includes(marker));
-    if (terminalRefusal || isAuthFailureText(said) || transientUpstream(said) || isUnsentParameterRefusalText(said) || isContextOverflowText(said)) {
+    if (!REQUEST_REJECTION.test(said)) {
         return undefined;
     }
-    return REQUEST_REJECTION.test(said) ? said.trim().slice(0, REFUSAL_CHARS) : undefined;
+    const terminalRefusal = TERMINAL_REFUSALS.some((marker) => detail.toLowerCase().includes(marker));
+    if (
+        terminalRefusal ||
+        isAuthFailureText(said) ||
+        isKeyRefusalText(said) ||
+        isModelRefusalText(said) ||
+        isSafeguardFlagText(said) ||
+        mentionsSpentAllowance(said) ||
+        transientUpstream(said) ||
+        isUnsentParameterRefusalText(said) ||
+        isContextOverflowText(said)
+    ) {
+        return undefined;
+    }
+    return said.trim().slice(0, REFUSAL_CHARS);
 };
 
 type RoutedFailure = { readonly kind: "request" | "refusal"; readonly message: string };

@@ -168,6 +168,7 @@ test.each([
 test.each([
     "The 'gpt-5.5' model is not supported when using Codex with a ChatGPT account.",
     "The model `foo` does not exist",
+    "The model `jinja` does not exist",
     "Your credit balance is too low",
     "API key not valid",
     "Request blocked by content policy",
