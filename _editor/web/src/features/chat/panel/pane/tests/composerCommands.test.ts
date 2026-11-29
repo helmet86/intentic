@@ -4,6 +4,7 @@ import { computed, ref, shallowRef } from "vue";
 import { InputHistory } from "../../../drafts/inputHistory";
 import { commandResultOf } from "../../../../../models/conversations/commands/commandResult";
 import { conversationView } from "../../../../../models/conversations/panel/useChat-view";
+import { providerModels } from "../../../../../models/providers/providerCatalog";
 import { Conversation } from "../../../../../models/conversations/session/conversation";
 import type { ChatMessage } from "../../../../../models/conversations/transcript/transcript";
 import { inSetup, provided } from "../../../../../testing/inSetup";
@@ -154,4 +155,36 @@ describe(`anything else`, () => {
         run(`/usage`);
         expect(press.submit).toHaveBeenCalledTimes(1);
     });
+});
+
+test("an unprofiled endpoint points /effort to the settings card", () => {
+    const { chat, run, answer, stop } = composerOf();
+    chat.selection.apply({ kind: `set`, picks: { provider: `endpoint/lab`, model: `qwen`, auto: false } });
+    run(`/effort`);
+    expect(answer()).toEqual({
+        kind: `note`,
+        typed: `effort`,
+        tone: `warning`,
+        text: `To choose an effort for this model, add a profile under Advanced → Reasoning on its Model endpoint card.`,
+    });
+    stop();
+});
+
+test("an endpoint /effort uses the declared tiers and default clears the explicit pick", () => {
+    const { chat, run, answer, stop } = composerOf();
+    providerModels.value = {
+        ...providerModels.value,
+        [`endpoint/lab`]: [{ value: `qwen`, label: `Qwen`, efforts: [`deep`], endpointReasoning: { effortMode: `inherit`, thinking: `off` } }],
+    };
+    chat.selection.apply({ kind: `selectModel`, pick: { provider: `endpoint/lab`, value: `qwen` } });
+    expect(chat.selection.turnSettings().effort).toBe(``);
+    run(`/effort`);
+    expect(answer()).toEqual({ kind: `effort`, typed: `effort` });
+    run(`/effort deep`);
+    expect(chat.selection.turnSettings().effort).toBe(`deep`);
+    run(`/effort default`);
+    expect(chat.selection.turnSettings().effort).toBe(``);
+    expect(chat.selection.followRouting.value.effort).toBe(``);
+    expect(answer()).toEqual({ kind: `note`, typed: `effort`, text: `Effort set to Default.` });
+    stop();
 });

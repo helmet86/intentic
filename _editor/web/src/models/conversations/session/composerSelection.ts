@@ -1,4 +1,12 @@
-import { capabilitiesOf, clampMode, fastAllowed, loopLabel, loopOf, providerLabel } from "@intentic/sandbox-contract/models/agent-catalog";
+import {
+    capabilitiesOf,
+    clampMode,
+    endpointIdOf,
+    fastAllowed,
+    loopLabel,
+    loopOf,
+    providerLabel,
+} from "@intentic/sandbox-contract/models/agent-catalog";
 import type { AgentProvider, PermissionMode } from "@intentic/sandbox-contract/schemas/agent";
 import type { AccountState, ResumeRouting } from "@intentic/sandbox-contract/schemas/providers/plan-limits";
 import { SPENT_UTILIZATION } from "@intentic/sandbox-contract/models/plan-pools";
@@ -10,7 +18,7 @@ import { supportsRoute } from "../../../client/sandbox/useDaemonRoutes";
 import { daemonRecordsSwitches } from "../../../client/sandbox/daemon/recordedSwitches";
 import { followPick } from "./queueCalls";
 import { runServing } from "../accounts/runServing";
-import { clampEffort, ownsReasoning } from "../../providers/effortScale";
+import { clampEffort, endpointReasoningOf, ownsReasoning } from "../../providers/effortScale";
 import { capabilitiesHere } from "../run/computerRuntime";
 import { rememberedHarnessFor, rememberedModelFor, rememberedProviderFor, rememberHarness, rememberPick, turnDefaults } from "../run/turnDefaults";
 import { accountIntent, readsAsContinuing, type SessionRef, type TurnSettings } from "../run/turnRequest";
@@ -148,7 +156,10 @@ export class ComposerSelection {
     readonly modelSeeded = computed(() => this.state.value.modelSeeded);
     readonly movedFrom = computed(() => this.state.value.movedFrom);
     readonly displacedModel = computed(() => this.state.value.displacedModel);
-    readonly thinking = computed(() => this.state.value.thinking);
+    private readonly endpointReasoning = computed(() => endpointReasoningOf(this.provider.value, this.model.value));
+    readonly thinking = computed(() =>
+        this.endpointReasoning.value === undefined ? (this.state.value.thinking ?? turnDefaults.thinking.value) : this.state.value.thinking,
+    );
     readonly fast = computed(() => this.state.value.fast);
     // Whether Auto's question is still open on this chat: nothing has gone to the sandbox under it yet. A chat it holds
     // (registered), one with a session, and one whose first message already waits in its queue (booked for later, held)
@@ -184,9 +195,14 @@ export class ComposerSelection {
 
     // Effort the next turn actually runs at: the pick clamped to what the current provider+model+thinking triple offers,
     // and none on an agent that owns its reasoning settings (ownsReasoning).
-    readonly effort = computed<string>(() =>
-        ownsReasoning(this.provider.value, this.harness.value) ? `` : clampEffort(this.effortPick.value, this.provider.value, this.model.value, this.thinking.value),
-    );
+    readonly effort = computed<string>(() => {
+        const provider = this.provider.value;
+        if (ownsReasoning(provider, this.harness.value)) {
+            return ``;
+        }
+        const fallback = endpointIdOf(provider) !== undefined && this.endpointReasoning.value === undefined ? turnDefaults.effort.value : ``;
+        return clampEffort(this.effortPick.value || fallback, provider, this.model.value, this.thinking.value);
+    });
 
     // Posture the next turn starts in: the pick clamped to what this conversation's runtime can hold.
     readonly mode = computed<PermissionMode>(() => clampMode(this.modePick.value, this.capabilities.value));
@@ -232,7 +248,7 @@ export class ComposerSelection {
         if (model !== ``) {
             routing.model = model;
         }
-        if (effort !== ``) {
+        if (effort !== `` || this.endpointReasoning.value !== undefined) {
             routing.effort = effort;
         }
         if (named !== undefined) {
@@ -311,7 +327,7 @@ export class ComposerSelection {
             startIn: state.value.startIn,
             model: state.value.model,
             effort: this.effort.value,
-            thinking: state.value.thinking,
+            thinking: this.thinking.value,
             // The pick AND the offer: a toggle left on must not ride to a model that doesn't publish fast mode.
             fast: state.value.fast && this.fastOffered.value,
             ...(state.value.autoPicked ? { autoPicked: true } : {}),

@@ -414,6 +414,7 @@
             "bundleFailed": "Konnte das Debug-Paket nicht zusammenstellen"
         },
         "agentStatus": {
+            "invalidModelRequest": "Ungültige Modellanfrage",
             "landDetails": "Fehlerdetails",
             "landWorkKept": "Deine Änderungen liegen weiterhin auf {branch}. Prüfe die Fehlerdetails oder öffne den Chat, bevor du sie erneut übernimmst.",
             "approvalNeeded": "Genehmigung nötig",
@@ -2705,6 +2706,10 @@
                     }
                 },
                 "fields": {
+                    "reasoning": {
+                        "label": "Reasoning (JSON)",
+                        "hint": "defaults gilt für alle Modelle, models für exakte Modell-IDs. effortMode akzeptiert inherit oder omit. thinking akzeptiert inherit, on oder off. allowedEfforts ist eine Liste. budgetTokens und chatTemplateKwargs gelten bei direkter Verbindung über OpenCode."
+                    },
                     "apiKey": {
                         "hint": "Leer ist in Ordnung: Die meisten selbst gehosteten Server haben keine Authentifizierung.",
                         "label": "API-Schlüssel"
@@ -2785,6 +2790,7 @@
             "renaming": "{name} wird in {to} umbenannt"
         },
         "form": {
+            "invalidReasoningProfile": "Gib ein gültiges Reasoning-Profil als JSON ein.",
             "advanced": "Erweitert",
             "browserAdvanced": "Den Agenten für Sie anmelden lassen (optional)",
             "fieldRequired": "Dieses Feld ist erforderlich.",
@@ -3393,6 +3399,7 @@
             "commands": "Befehle"
         },
         "slashCommands": {
+            "endpointNoEffort": "Lege in der Karte „Modell-Endpunkt“ unter Erweitert → Reasoning ein Profil an, um die Reasoning-Stufe auszuwählen.",
             "help": "Die Befehle anzeigen, die Sie hier nutzen können",
             "usage": "Den Tarifverbrauch dieses Chats anzeigen und wann er zurückgesetzt wird",
             "context": "Anzeigen, wie voll das Kontextfenster dieses Chats ist",
@@ -3761,6 +3768,7 @@
             "workspaceRepairedLayers": "Workspace-Kopie neu aufgebaut; {count} Abhängigkeitsschicht beiseitegelegt, bei Bedarf neu installieren. | Workspace-Kopie neu aufgebaut; {count} Abhängigkeitsschichten beiseitegelegt, bei Bedarf neu installieren."
         },
         "failure": {
+            "request": "Das Modell hat die Anfrage abgelehnt. Prüfe die Einstellungen für Reasoning und Chat-Vorlagen.",
             "access": "Der Anbieter hat dieses Konto abgelehnt: Sein Tarif oder seine Organisation erlaubt es nicht.",
             "signedOut": "Der Anbieter akzeptiert die Anmeldung dieses Kontos nicht mehr.",
             "outage": "Der Anbieter hat nicht geantwortet.",
@@ -5347,6 +5355,7 @@
             }
         },
         "effortScale": {
+            "default": "Standard",
             "minimal": "Minimal",
             "low": "Niedrig",
             "medium": "Mittel",

@@ -414,6 +414,7 @@
             "bundleFailed": "Impossible de préparer le paquet de débogage"
         },
         "agentStatus": {
+            "invalidModelRequest": "Requête au modèle non valide",
             "landDetails": "Détails de l’erreur",
             "landWorkKept": "Vos modifications sont toujours sur {branch}. Consultez les détails de l’erreur ou ouvrez le chat avant de réessayer l’intégration.",
             "approvalNeeded": "Approbation nécessaire",
@@ -2705,6 +2706,10 @@
                     }
                 },
                 "fields": {
+                    "reasoning": {
+                        "label": "Raisonnement (JSON)",
+                        "hint": "Utilisez defaults pour tous les modèles et models pour les identifiants exacts. effortMode accepte inherit ou omit. thinking accepte inherit, on ou off. allowedEfforts est une liste. budgetTokens et chatTemplateKwargs s’appliquent quand OpenCode se connecte directement."
+                    },
                     "apiKey": {
                         "hint": "Vide, c'est bien : la plupart des serveurs auto-hébergés n'ont pas d'authentification.",
                         "label": "Clé API"
@@ -2785,6 +2790,7 @@
             "renaming": "Renommage de {name} en {to}"
         },
         "form": {
+            "invalidReasoningProfile": "Saisissez un profil de raisonnement JSON valide.",
             "advanced": "Avancé",
             "browserAdvanced": "Laisser l'agent se connecter pour vous (facultatif)",
             "fieldRequired": "Ce champ est obligatoire.",
@@ -3393,6 +3399,7 @@
             "commands": "Commandes"
         },
         "slashCommands": {
+            "endpointNoEffort": "Pour choisir l’effort de ce modèle, ajoutez un profil dans Avancé → Raisonnement sur sa carte de point de terminaison.",
             "help": "Lister les commandes utilisables ici",
             "usage": "Afficher la consommation de l'offre pour ce chat et sa réinitialisation",
             "context": "Afficher le remplissage de la fenêtre de contexte de ce chat",
@@ -3761,6 +3768,7 @@
             "workspaceRepairedLayers": "Copie reconstruite ; {count} couche de dépendances mise de côté, réinstallez si besoin. | Copie reconstruite ; {count} couches de dépendances mises de côté, réinstallez si besoin."
         },
         "failure": {
+            "request": "Le modèle a rejeté cette requête. Vérifiez ses paramètres de raisonnement et de modèle de conversation.",
             "access": "Le fournisseur a refusé ce compte : son forfait ou son organisation ne le permet pas.",
             "signedOut": "Le fournisseur n'accepte plus la connexion de ce compte.",
             "outage": "Le fournisseur n'a pas répondu.",
@@ -5347,6 +5355,7 @@
             }
         },
         "effortScale": {
+            "default": "Par défaut",
             "minimal": "Minimal",
             "low": "Faible",
             "medium": "Moyen",

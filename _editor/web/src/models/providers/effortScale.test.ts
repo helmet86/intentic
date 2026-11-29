@@ -1,5 +1,5 @@
 import { Conversation } from "../conversations/session/conversation";
-import { clampEffort, effortsFor } from "./effortScale";
+import { clampEffort, effortChoicesFor, effortsFor } from "./effortScale";
 import { endpointProviders, providerModels } from "./providerCatalog";
 import { fakeSandboxRpc } from "../../testing/sandboxRpcFake";
 
@@ -139,4 +139,19 @@ describe(`the effort scale`, () => {
         conversation.selection.apply({ kind: `set`, picks: { thinking: false } });
         expect(conversation.selection.effort.value).toBe(`xhigh`);
     });
+});
+
+test("an endpoint with no declared tiers offers only the explicit reset where needed", () => {
+    const previous = providerModels.value;
+    const provider = `endpoint/lab`;
+    providerModels.value = {
+        ...previous,
+        [provider]: [{ value: `local`, label: `Local`, efforts: [], endpointReasoning: { effortMode: `inherit` } }],
+    };
+    try {
+        expect(effortChoicesFor(provider, `local`, undefined)).toEqual([]);
+        expect(effortChoicesFor(provider, `local`, undefined, true)).toEqual([{ label: `Default`, value: `` }]);
+    } finally {
+        providerModels.value = previous;
+    }
 });

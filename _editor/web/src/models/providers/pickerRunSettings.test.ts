@@ -1,4 +1,6 @@
-import { carryPinKnobs, defaultPinRunSettings, honoredPinKnobs, pinKnobSummary } from "./pickerRunSettings";
+import { ref } from "vue";
+import { providerModels } from "./providerCatalog";
+import { carryPinKnobs, defaultPinRunSettings, honoredPinKnobs, pinKnobSummary, usePickerRunSettings } from "./pickerRunSettings";
 
 test("defaultPinRunSettings offers effort and thinking only where the runtime honors them", () => {
     expect(defaultPinRunSettings(`claude`, `native`)).toEqual({ effort: `xhigh`, thinking: true });
@@ -39,4 +41,30 @@ test("pinKnobSummary names a loop other than the provider's default, and never t
     expect(pinKnobSummary({ provider: `codex`, model: `gpt-5.6`, effort: `high`, harness: `claude-code` })).toBe(`High · Claude Code`);
     expect(pinKnobSummary({ provider: `codex`, model: `gpt-5.6`, effort: `high`, harness: `codex` })).toBe(`High`);
     expect(pinKnobSummary({ provider: `claude`, model: `claude-opus-5-5`, harness: `claude-code` })).toBe(`default effort`);
+});
+
+test("the picker and model pin share the declared endpoint scale and OpenCode thinking control", () => {
+    const previous = providerModels.value;
+    const provider = `endpoint/lab`;
+    const model = `qwen`;
+    providerModels.value = {
+        ...previous,
+        [provider]: [{ value: model, label: `Qwen`, efforts: [`deep`], endpointReasoning: { effortMode: `inherit`, thinking: `off` } }],
+    };
+    try {
+        const picker = usePickerRunSettings(ref(provider), ref(model), ref(`opencode`), ref(undefined), ref(undefined));
+        expect(picker.efforts.value).toEqual([
+            { value: ``, label: `Default` },
+            { value: `deep`, label: `deep` },
+        ]);
+        expect(picker.level.value).toBe(``);
+        expect(picker.thinkingOffered.value).toBe(true);
+        expect(picker.thinkingOn.value).toBe(false);
+        const pin = { provider, model, harness: `opencode`, effort: `deep`, thinking: true } as const;
+        expect(honoredPinKnobs(pin)).toEqual(pin);
+        expect(defaultPinRunSettings(provider, `opencode`, model)).toEqual({});
+        expect(honoredPinKnobs({ ...pin, harness: `claude-code` })).toEqual({ provider, model, harness: `claude-code`, effort: `deep` });
+    } finally {
+        providerModels.value = previous;
+    }
 });

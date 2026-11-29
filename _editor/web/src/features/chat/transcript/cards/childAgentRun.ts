@@ -89,7 +89,7 @@ const unmoved = (choice: ModelChoice, ask: ChildRun): ChildRun => {
     if (picked.provider !== ask.provider || (picked.harness ?? `native`) !== harness) {
         return picked;
     }
-    const seeded = defaultPinRunSettings(ask.provider, harness);
+    const seeded = defaultPinRunSettings(ask.provider, harness, ask.model);
     const { effort, thinking, ...kept } = picked;
     const run: ChildRun = kept;
     if (effort !== undefined && !(ask.effort === undefined && effort === seeded.effort)) {

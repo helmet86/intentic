@@ -414,6 +414,7 @@
             "bundleFailed": "No se pudo reunir el paquete de depuración"
         },
         "agentStatus": {
+            "invalidModelRequest": "Solicitud de modelo no válida",
             "landDetails": "Detalles del error",
             "landWorkKept": "Tus cambios siguen en {branch}. Revisa los detalles del error o abre el chat antes de volver a integrarlos.",
             "approvalNeeded": "Hace falta aprobación",
@@ -2705,6 +2706,10 @@
                     }
                 },
                 "fields": {
+                    "reasoning": {
+                        "label": "Razonamiento (JSON)",
+                        "hint": "Usa defaults para todos los modelos y models para identificadores exactos. effortMode admite inherit u omit. thinking admite inherit, on u off. allowedEfforts es una lista. budgetTokens y chatTemplateKwargs se aplican cuando OpenCode se conecta directamente."
+                    },
                     "apiKey": {
                         "hint": "Puede quedar vacía: la mayoría de servidores autoalojados no tienen autenticación.",
                         "label": "Clave de API"
@@ -2785,6 +2790,7 @@
             "renaming": "Renombrando {name} a {to}"
         },
         "form": {
+            "invalidReasoningProfile": "Introduce un perfil de razonamiento válido en JSON.",
             "advanced": "Avanzado",
             "browserAdvanced": "Deja que el agente inicie sesión por ti (opcional)",
             "fieldRequired": "Este campo es obligatorio.",
@@ -3393,6 +3399,7 @@
             "commands": "Comandos"
         },
         "slashCommands": {
+            "endpointNoEffort": "Para elegir el esfuerzo de este modelo, añade un perfil en Avanzado → Razonamiento en su tarjeta de endpoint.",
             "help": "Ver los comandos que puedes usar aquí",
             "usage": "Ver el uso del plan de este chat y cuándo se renueva",
             "context": "Ver cuánto ocupa la ventana de contexto de este chat",
@@ -3761,6 +3768,7 @@
             "workspaceRepairedLayers": "Copia reconstruida; se apartó {count} capa de dependencias, reinstala si hace falta. | Copia reconstruida; se apartaron {count} capas de dependencias, reinstala si hace falta."
         },
         "failure": {
+            "request": "El modelo rechazó la solicitud. Revisa sus ajustes de razonamiento y plantilla.",
             "access": "El proveedor rechazó esta cuenta: su plan u organización no lo permite.",
             "signedOut": "El proveedor ya no acepta el inicio de sesión de esta cuenta.",
             "outage": "El proveedor no respondió.",
@@ -5347,6 +5355,7 @@
             }
         },
         "effortScale": {
+            "default": "Predeterminado",
             "minimal": "Mínimo",
             "low": "Bajo",
             "medium": "Medio",

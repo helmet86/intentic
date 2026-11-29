@@ -10,7 +10,7 @@ import { commandResultOf } from "../../../../models/conversations/commands/comma
 import type { SlashRow } from "../../../../models/conversations/commands/slashCommands";
 import { usePaneView } from "../../../../models/conversations/panel/useChat-view";
 import { currentChecklist } from "../../../../models/conversations/transcript/transcript";
-import { effortsFor } from "../../../../models/providers/effortScale";
+import { effortChoicesFor } from "../../../../models/providers/effortScale";
 import { modelLabelFor, providerDisplayLabel } from "../../../../models/providers/providerCatalog";
 import { poolResetNote } from "../../../../models/providers/usageNotes";
 import { formatRemaining, planHeadroom, usageStatusFor } from "../../../../models/providers/usageStatus";
@@ -43,7 +43,7 @@ const context = computed(() => {
 // Whether the agent can free the window up itself, which the context answer then says how.
 const compacts = computed(() => availableCommands.value.some((command) => command.name === `compact`));
 const todos = computed(() => currentChecklist(messages.value));
-const levels = computed(() => effortsFor(provider.value, model.value, selection.value.thinking.value));
+const levels = computed(() => effortChoicesFor(provider.value, model.value, selection.value.thinking.value, true));
 const status = computed(() => [
     { label: t(`shared.model`), value: `${providerDisplayLabel(provider.value)} · ${modelLabelFor(provider.value, model.value)}` },
     ...(selection.value.capabilities.value.effort && !selection.value.auto.value

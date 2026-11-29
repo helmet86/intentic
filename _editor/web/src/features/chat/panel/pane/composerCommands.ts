@@ -1,3 +1,4 @@
+import { endpointIdOf, isTrialProvider } from "@intentic/sandbox-contract/models/agent-catalog";
 import { writeClipboard } from "@intentic/ui/clipboard";
 import { t } from "@intentic/ui/i18n";
 import { computed, inject, type InjectionKey, type Ref } from "vue";
@@ -19,7 +20,7 @@ import type { Conversation } from "../../../../models/conversations/session/conv
 import { startAgent } from "../../../../models/fleet/agentActions";
 import { useAgents } from "../../../../models/fleet/useAgents";
 import { providerWithheld } from "../../../../models/providers/aiReach";
-import { effortsFor } from "../../../../models/providers/effortScale";
+import { effortChoicesFor, endpointReasoningOf } from "../../../../models/providers/effortScale";
 import type { InputHistory } from "../../drafts/inputHistory";
 import { modeOptions } from "../../models/catalog";
 
@@ -101,18 +102,25 @@ const answersOf = (
         },
         effort: (args: string, typed: string): CommandResult | undefined => {
             const { provider, model, thinking, auto, capabilities } = selection();
-            const levels = auto.value || !capabilities.value.effort ? [] : effortsFor(provider.value, model.value, thinking.value);
+            const levels = auto.value || !capabilities.value.effort ? [] : effortChoicesFor(provider.value, model.value, thinking.value, true);
             if (levels.length === 0) {
-                return note(typed, t(`chat.slashCommands.noEffort`), `warning`);
+                const missingProfile =
+                    !auto.value &&
+                    endpointIdOf(provider.value) !== undefined &&
+                    !isTrialProvider(provider.value) &&
+                    endpointReasoningOf(provider.value, model.value) === undefined;
+                return note(typed, missingProfile ? t(`chat.slashCommands.endpointNoEffort`) : t(`chat.slashCommands.noEffort`), `warning`);
             }
             if (args === ``) {
                 return { kind: `effort`, typed };
             }
-            const level = levels.find((option) => [option.value, option.label].some((said) => said.toLowerCase() === args.toLowerCase()));
+            const level = levels.find((option) =>
+                [option.value || `default`, option.label].some((said) => said.toLowerCase() === args.toLowerCase()),
+            );
             if (level === undefined) {
                 return note(
                     typed,
-                    t(`chat.slashCommands.noEffortMatch`, { level: args, levels: levels.map((option) => option.value).join(`, `) }),
+                    t(`chat.slashCommands.noEffortMatch`, { level: args, levels: levels.map((option) => option.value || `default`).join(`, `) }),
                     `warning`,
                 );
             }

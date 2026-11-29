@@ -62,7 +62,7 @@ export interface TabFacts {
 // tokens/cost are left off ("nothing counted") until the turn's first usage frame.
 export interface TurnFacts {
     readonly effort: string;
-    readonly thinking: boolean;
+    readonly thinking: boolean | undefined;
     readonly fast: boolean;
     // On this browser's clock, which every reader puts on the sandbox's (useAgents-fleet.ts, sandboxClock.ts).
     readonly startedAt?: number;

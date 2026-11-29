@@ -18,10 +18,11 @@ const CAPABILITIES_ROUTE = { frame: `inside`, page: `capabilities` } as const;
 
 // Which row is open lives in the URL (`edit`, or `new` for the new one), mirroring how the page reads the tile off the path.
 let query: PageRoute[`query`] = {};
+let tile = `vpn`;
 const replace = jest.fn();
 jest.mock(`vue-router`, () => ({
     ...actualVueRouter,
-    useRoute: () => ({ meta: CAPABILITIES_ROUTE, params: { sandbox: BOX, entry: `vpn` }, query }) as never,
+    useRoute: () => ({ meta: CAPABILITIES_ROUTE, params: { sandbox: BOX, entry: tile }, query }) as never,
     // `resolve` as well as `push`: a row's menu carries the address of what it opens.
     useRouter: () => ({ push: jest.fn(), replace, resolve: (to: string) => ({ href: to }) }) as never,
 }));
@@ -93,12 +94,13 @@ const mount = (): HTMLElement => {
     return el;
 };
 
-const start = (editing: string | undefined, more: PageRoute[`query`] = {}): HTMLElement => {
+const start = (editing: string | undefined, more: PageRoute[`query`] = {}, connection = office()): HTMLElement => {
+    tile = connection.kind;
     query = { ...more };
     if (editing !== undefined) {
         query[`edit`] = editing;
     }
-    capabilities.value = [office()];
+    capabilities.value = [connection];
     add.mockClear();
     replace.mockClear();
     return mount();
@@ -175,4 +177,30 @@ it(`rests on its list with nothing open, and adds a second connection in a new r
     expect(nameBox(el)?.value).toBe(`vpn`);
     // New name, nothing stored under it: the credential is a question again, not a promise.
     expect(wireguardBox(el).placeholder).not.toContain(`already set`);
+});
+
+it(`renders an endpoint’s saved Advanced reasoning profile and saves its removal without dropping the key`, async () => {
+    const reasoning = JSON.stringify({ defaults: { allowedEfforts: [`high`], thinking: `off` } }, null, 2);
+    const el = start(
+        `lab`,
+        {},
+        {
+            id: `lab`,
+            kind: `endpoint`,
+            status: { state: `active` },
+            config: { baseUrl: `https://models.example/v1`, protocol: `openai`, reasoning },
+            secrets: [`apiKey`],
+        },
+    );
+    const box = [...el.querySelectorAll(`label`)].find((label) => label.textContent?.includes(`Reasoning (JSON)`))?.querySelector(`textarea`);
+    expect(box?.value).toBe(reasoning);
+    box!.value = ``;
+    box!.dispatchEvent(new Event(`input`, { bubbles: true }));
+    await nextTick();
+    await submitForm(el);
+    expect(add.mock.calls[0]?.[0]).toEqual({
+        id: `lab`,
+        kind: `endpoint`,
+        config: { baseUrl: `https://models.example/v1`, protocol: `openai`, apiKey: VAULTED },
+    });
 });

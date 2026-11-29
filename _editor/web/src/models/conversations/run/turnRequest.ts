@@ -39,7 +39,7 @@ export interface TurnSettings {
     readonly startIn: string | undefined;
     readonly model: string;
     readonly effort: string;
-    readonly thinking: boolean;
+    readonly thinking: boolean | undefined;
     // Whether to ask for fast speed, already reconciled against the selected model (see turnSettings).
     readonly fast: boolean;
     // Keeps the picked model despite looking simple; sent even when false, to clear an earlier hold.
@@ -229,7 +229,7 @@ export const turnRequestBody = (input: {
         // Empty selection (catalog not yet loaded) is dropped; the daemon resolves its own live default.
         model: input.settings.model || undefined,
         effort: input.settings.effort,
-        thinking: input.settings.thinking,
+        ...(input.settings.thinking === undefined ? {} : { thinking: input.settings.thinking }),
         ...setFlags(input.settings),
         // Always sent: unlike the flags above, unset would leave an earlier turn's veto standing on the conversation.
         // Starting permission posture, passed straight to the SDK:

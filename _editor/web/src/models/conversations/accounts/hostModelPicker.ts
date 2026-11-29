@@ -2,6 +2,7 @@ import { sandboxShallowRef } from "@intentic/extension-api";
 import type { AgentHarness, AgentProvider } from "@intentic/sandbox-contract/schemas/agent";
 import type { FixResume } from "@intentic/sandbox-contract/state/fix-attempt-plan";
 import { sendableEffort } from "@intentic/sandbox-contract/models/agent-catalog";
+import { endpointReasoningOf } from "../../providers/effortScale";
 import { defaultPinRunSettings, type RunSettingsPatch } from "../../providers/pickerRunSettings";
 import { modelLabelFor } from "../../providers/providerCatalog";
 import { t } from "@intentic/ui/i18n";
@@ -78,7 +79,15 @@ export const stageModelPick = (patch: StagedPatch): void => {
     if (pending === undefined) {
         return;
     }
-    modelRequest.value = { ...pending, ...patch };
+    const { provider, model, ...rest } = patch;
+    const nextProvider = provider ?? pending.provider;
+    const nextModel = model ?? pending.model;
+    const moved = nextProvider !== pending.provider || nextModel !== pending.model;
+    const profiled = endpointReasoningOf(nextProvider, nextModel) !== undefined || endpointReasoningOf(pending.provider, pending.model) !== undefined;
+    // A custom tier belongs to the exact model. It must not follow the picker onto another model or vendor.
+    const { effort, thinking, ...kept } = pending;
+    const settings = moved && profiled ? {} : { ...(effort === undefined ? {} : { effort }), ...(thinking === undefined ? {} : { thinking }) };
+    modelRequest.value = { ...kept, ...settings, provider: nextProvider, model: nextModel, ...rest };
 };
 
 /* THE PRESS. */
@@ -87,7 +96,8 @@ export const commitModelPick = (resume?: FixResume): void => {
     if (pending === undefined) {
         return;
     }
-    const effort = sendableEffort(pending.effort, pending.thinking);
+    const effort =
+        endpointReasoningOf(pending.provider, pending.model) === undefined ? sendableEffort(pending.effort, pending.thinking) : pending.effort;
     settleModelPick({
         // Only a bar drawn over an attempt can name a verb; the answer says which one, or nothing, as the bar did.
         ...(resume !== undefined && pending.attempt !== undefined ? { resume } : {}),
@@ -123,9 +133,8 @@ export const requestModelPick = (
         return Promise.resolve(undefined);
     }
     return new Promise((resolve) => {
-/* THE ONE PLACE THE HARNESS'S OWN ANSWERS ARE READ, and only for a panel that CARRIES run settings. */
-        const seeded =
-            request.chooseRun === true ? defaultPinRunSettings(request.provider, request.harness ?? `native`) : undefined;
+        /* THE ONE PLACE THE HARNESS'S OWN ANSWERS ARE READ, and only for a panel that CARRIES run settings. */
+        const seeded = request.chooseRun === true ? defaultPinRunSettings(request.provider, request.harness ?? `native`, request.model) : undefined;
         modelRequest.value = {
             ...request,
             ...(seeded === undefined

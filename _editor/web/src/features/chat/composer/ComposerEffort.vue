@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { Conversation } from "../../../models/conversations/session/conversation";
-import { effortsFor } from "../../../models/providers/effortScale";
+import { effortChoicesFor } from "../../../models/providers/effortScale";
 import EffortMeter from "./EffortMeter.vue";
 
 const {
@@ -22,9 +22,7 @@ const { provider, model, thinking, effort, capabilities, auto } = conversation.s
 // Nothing to offer when the runtime takes no effort at all (an ACP agent owns its own reasoning settings, and
 // OpenCode drops the field entirely), and nothing while Auto is armed: that ladder is the FALLBACK model's, and the
 // reading answers for effort itself — the rule the picker's footer already keeps (ChatModelPicker.vue).
-const efforts = computed(() =>
-    capabilities.value.effort && !auto.value ? effortsFor(provider.value, model.value, thinking.value) : [],
-);
+const efforts = computed(() => (capabilities.value.effort && !auto.value ? effortChoicesFor(provider.value, model.value, thinking.value) : []));
 </script>
 
 <template>

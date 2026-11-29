@@ -1,3 +1,4 @@
+import { endpointIdOf } from "@intentic/sandbox-contract/models/agent-catalog";
 import type { AgentHarness, AgentProvider, ModelPin, PermissionMode } from "@intentic/sandbox-contract/schemas/agent";
 import { isAutoPick } from "../accounts/modelPickerState";
 import { startingMode, type TurnPick } from "../run/turnDefaults";
@@ -34,7 +35,7 @@ export interface Selection {
     // Model the app moved this chat OFF because its provider stopped offering that id, owed back when the catalog lists
     // it again (restoreModel). Same provider, so it is not a `movedFrom`; cleared by any pick of the user's own.
     readonly displacedModel: string | undefined;
-    readonly thinking: boolean;
+    readonly thinking: boolean | undefined;
     // Fast speed for this chat's turns; never seeded from the defaults, since fast mode costs more.
     readonly fast: boolean;
     // On Auto with the model still to be chosen: a model reads the opening message and wears the answer (chatRoute.ts).
@@ -230,15 +231,23 @@ const unchanged = (selection: Selection): PickOutcome => ({ selection, effects: 
 // The picks a "switched" divider is measured by (ComposerSelection.switchPoint): where the next turn runs, and on what.
 const ROUTING_PICKS = [`provider`, `account`, `harness`, `model`] as const satisfies readonly (keyof Picks)[];
 
+const vendorReasoningDefaults = (world: PickWorld): Pick<Selection, "effortPick" | "thinking"> => {
+    const { effort, thinking } = world.defaults();
+    return { effortPick: effort, thinking };
+};
+
 // Points the selection at `next`, re-scoping what belonged to the provider being left; undefined when refused (a live
 // turn, or already there). The owed model and the swap baseline were the old provider's, so neither survives.
 const pointAt = (selection: Selection, next: AgentProvider, world: PickWorld): Selection | undefined => {
     if (world.streaming || next === selection.provider) {
         return undefined;
     }
+    const endpoint = endpointIdOf(next) !== undefined;
+    const fromEndpoint = endpointIdOf(selection.provider) !== undefined;
     return {
         ...selection,
         provider: next,
+        ...(endpoint ? { effortPick: ``, thinking: undefined } : fromEndpoint ? vendorReasoningDefaults(world) : {}),
         // Switching back to the session's own runtime shows its account again, the one the daemon runs it on. A pick
         // made on the provider being left names none of the next one's accounts: another provider starts on auto.
         account: next === world.session?.provider ? world.session.account : undefined,
@@ -280,8 +289,8 @@ const REDUCERS: Reducers = {
                 accountPicked: false,
                 model: world.rememberedModel(provider),
                 modelSeeded: true,
-                effortPick: defaults.effort,
-                thinking: defaults.thinking,
+                effortPick: endpointIdOf(provider) === undefined ? defaults.effort : ``,
+                thinking: endpointIdOf(provider) === undefined ? defaults.thinking : undefined,
                 auto: defaults.auto,
                 // A re-seeded draft starts over on today's picks; whatever a catalog owed the last one is gone with it.
                 displacedModel: undefined,
@@ -329,7 +338,16 @@ const REDUCERS: Reducers = {
         const moved = pointed(selection, pick.provider, world);
         // Naming a model answers the question Auto was armed to ask. A choice, so nothing is owed back either: both
         // debts go, since a same-provider pick skips the provider switch's own clearing.
-        const picked: Selection = { ...moved.selection, auto: false, model: pick.value, modelSeeded: false, movedFrom: undefined, displacedModel: undefined };
+        const changedEndpointModel = endpointIdOf(pick.provider) !== undefined && pick.value !== selection.model;
+        const picked: Selection = {
+            ...moved.selection,
+            auto: false,
+            model: pick.value,
+            modelSeeded: false,
+            movedFrom: undefined,
+            displacedModel: undefined,
+            ...(changedEndpointModel ? { effortPick: ``, thinking: undefined } : {}),
+        };
         // A same-provider swap earns a divider too: it re-reads the whole conversation on a model never seen.
         const effects: PickEffects = { ...moved.effects, kept: true, remember: pick, divider: `refresh`, follow: true };
         if (account === undefined || world.generating) {
@@ -348,6 +366,7 @@ const REDUCERS: Reducers = {
             return unchanged(selection);
         }
         const moved = pointed(selection, pin.provider, world);
+        const endpoint = endpointIdOf(pin.provider) !== undefined;
         return {
             selection: {
                 ...moved.selection,
@@ -355,8 +374,8 @@ const REDUCERS: Reducers = {
                 auto: false,
                 model: pin.model,
                 modelSeeded: false,
-                effortPick: pin.effort ?? moved.selection.effortPick,
-                thinking: pin.thinking ?? moved.selection.thinking,
+                effortPick: pin.effort ?? (endpoint ? `` : moved.selection.effortPick),
+                thinking: endpoint ? pin.thinking : (pin.thinking ?? moved.selection.thinking),
                 harness: pin.harness ?? moved.selection.harness,
                 movedFrom: undefined,
                 displacedModel: undefined,
@@ -385,9 +404,15 @@ const REDUCERS: Reducers = {
         return model === selection.model || model === `` ? unchanged(selection) : { selection: { ...selection, model }, effects: {} };
     },
     // The PICK, not always the effort in force: the effort a turn runs at is this clamped to the model's scale.
-    setEffort: (selection, { effort }) => ({ selection: { ...selection, effortPick: effort }, effects: { defaults: { effort }, follow: true } }),
+    setEffort: (selection, { effort }) => ({
+        selection: { ...selection, effortPick: effort },
+        effects: { ...(endpointIdOf(selection.provider) === undefined ? { defaults: { effort } } : {}), follow: true },
+    }),
     // No clamp: turning thinking off invalidates a `max` pick, but the effort in force already reads thinking.
-    setThinking: (selection, { thinking }) => ({ selection: { ...selection, thinking }, effects: { defaults: { thinking } } }),
+    setThinking: (selection, { thinking }) => ({
+        selection: { ...selection, thinking },
+        effects: endpointIdOf(selection.provider) === undefined ? { defaults: { thinking } } : {},
+    }),
     // Never a default (see `fast`); the last answer described a turn run under the old setting.
     setFast: (selection, { fast }) => ({ selection: { ...selection, fast }, effects: { fastStale: true } }),
     setAuto: (selection, { auto }, world) => setAuto(selection, auto, world),

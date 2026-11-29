@@ -87,7 +87,7 @@ const others = [
     },
     {
         name: `A model endpoint`,
-        detail: `Point the sandbox at any OpenAI-compatible API you already run: Ollama or LM Studio on the computer that hosts the sandbox (the Local models panel finds them by itself), vLLM on the GPU box, a gateway. A server on the hosting computer counts as local, so the privacy shield leaves its traffic alone. Its catalog is read from the server itself, so the picker offers what that server actually serves. A model whose server says its chat template cannot call tools (llama.cpp reports this) is kept for one-shot jobs and is not offered for chat, because an agent turn is made of tool calls.`,
+        detail: `Point the sandbox at any OpenAI-compatible API you already run: Ollama or LM Studio on the computer that hosts the sandbox (the Local models panel finds them by itself), vLLM on the GPU box, a gateway. A server on the hosting computer counts as local, so the privacy shield leaves its traffic alone. Its catalog is read from the server itself, so the picker offers what that server actually serves. Under Advanced → Reasoning, a JSON profile can declare effort levels or omit effort entirely. Use defaults for the endpoint and models for overrides keyed by exact model ID. OpenCode can also send the configured thinking setting, token budget and chat template arguments directly to a compatible server. A model whose server says its chat template cannot call tools (llama.cpp reports this) is kept for one-shot jobs and is not offered for chat, because an agent turn is made of tool calls.`,
     },
     { name: `An ACP agent`, detail: `Any agent speaking the Agent Client Protocol, added as a capability. Adding one needs no update to intentic.` },
 ];

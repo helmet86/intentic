@@ -1,9 +1,9 @@
 import { providerHas } from "@intentic/sandbox-contract/models/providers/provider-traits";
 import type { AgentHarness, AgentProvider, ModelPin } from "@intentic/sandbox-contract/schemas/agent";
-import { capabilitiesOf, fastAllowed, loopLabel } from "@intentic/sandbox-contract/models/agent-catalog";
+import { capabilitiesOf, fastAllowed, loopLabel, loopOf } from "@intentic/sandbox-contract/models/agent-catalog";
 import { computed, type Ref } from "vue";
 import { t } from "@intentic/ui/i18n";
-import { clampEffort, effortLabelOf, effortsFor, ownsReasoning } from "./effortScale";
+import { clampEffort, effortChoicesFor, effortLabelOf, effortsFor, endpointReasoningOf, ownsReasoning } from "./effortScale";
 import { providerModels } from "./providerCatalog";
 import { offeredLoops, selectedLoop } from "./offeredLoops";
 
@@ -30,7 +30,12 @@ export const defaultRunSettings = (): { effort: string; thinking: boolean; fast:
 });
 
 // Extended thinking is a Claude knob; nothing else publishes one to turn off.
-export const thinkingOfferedFor = (provider: AgentProvider): boolean => providerHas(provider, `thinkingToggle`);
+export const thinkingOfferedFor = (provider: AgentProvider, model?: string, harness: AgentHarness = `native`): boolean => {
+    const profile = endpointReasoningOf(provider, model);
+    return profile === undefined
+        ? providerHas(provider, `thinkingToggle`)
+        : loopOf(provider, harness) === `opencode` && profile.thinking !== undefined;
+};
 
 const badgesFor = (provider: AgentProvider, modelId: string | undefined) =>
     (providerModels.value[provider] ?? []).find((option) => option.value === modelId)?.badges;
@@ -43,7 +48,11 @@ const pinsEffort = (provider: AgentProvider, harness: AgentHarness): boolean =>
 export const defaultPinRunSettings = (
     provider: AgentProvider,
     harness: AgentHarness,
+    model?: string,
 ): Partial<Pick<ModelPin, `effort` | `thinking` | `fast`>> => {
+    if (endpointReasoningOf(provider, model) !== undefined) {
+        return {};
+    }
     return {
         ...(pinsEffort(provider, harness) ? { effort: DEFAULT_EFFORT } : {}),
         ...(thinkingOfferedFor(provider) ? { thinking: DEFAULT_THINKING } : {}),
@@ -51,12 +60,8 @@ export const defaultPinRunSettings = (
 };
 
 // Cross-provider re-point: carry only knobs the new provider can run.
-export const carryPinKnobs = (
-    from: ModelPin | undefined,
-    provider: AgentProvider,
-    harness: AgentHarness,
-): Partial<ModelPin> => {
-    if (from === undefined) {
+export const carryPinKnobs = (from: ModelPin | undefined, provider: AgentProvider, harness: AgentHarness, model?: string): Partial<ModelPin> => {
+    if (from === undefined || endpointReasoningOf(provider, model) !== undefined || endpointReasoningOf(from.provider, from.model) !== undefined) {
         return {};
     }
     return {
@@ -70,12 +75,15 @@ export const honoredPinKnobs = (pin: ModelPin): ModelPin => {
     const harness = pin.harness ?? `native`;
     const capabilities = capabilitiesOf(pin.provider, harness);
     const badges = badgesFor(pin.provider, pin.model);
+    const profile = endpointReasoningOf(pin.provider, pin.model);
     return {
         provider: pin.provider,
         model: pin.model,
         ...(pin.harness !== undefined ? { harness: pin.harness } : {}),
-        ...(pinsEffort(pin.provider, harness) && pin.effort !== undefined && pin.effort !== `` ? { effort: pin.effort } : {}),
-        ...(thinkingOfferedFor(pin.provider) && pin.thinking !== undefined ? { thinking: pin.thinking } : {}),
+        ...(pinsEffort(pin.provider, harness) && profile?.effortMode !== `omit` && pin.effort !== undefined && pin.effort !== ``
+            ? { effort: pin.effort }
+            : {}),
+        ...(thinkingOfferedFor(pin.provider, pin.model, harness) && pin.thinking !== undefined ? { thinking: pin.thinking } : {}),
         ...(pin.fast === true && fastAllowed(capabilities, pin.provider, badges) ? { fast: true } : {}),
     };
 };
@@ -134,15 +142,25 @@ export const usePickerRunSettings = (
     const capabilities = computed(() => capabilitiesOf(provider.value, harness.value));
 
     // Whether the selection reasons before it answers, as the chip draws it and as the effort scale reads it.
-    const thinkingOn = computed(() => thinking.value !== false);
+    const profile = computed(() => endpointReasoningOf(provider.value, model.value));
+    const thinkingOn = computed(() => thinking.value ?? profile.value?.thinking !== `off`);
 
     // A runtime that owns its own reasoning settings (ACP, OpenCode) publishes no scale and draws no row.
-    const efforts = computed(() => (capabilities.value.effort ? effortsFor(provider.value, model.value, thinkingOn.value) : []));
+    const efforts = computed(() => {
+        if (!capabilities.value.effort) {
+            return [];
+        }
+        const hasPin = effort.value !== undefined && effort.value !== ``;
+        return effortChoicesFor(provider.value, model.value, thinkingOn.value, hasPin);
+    });
 
-/* CLAMPED FOR DISPLAY, NEVER WRITTEN BACK (effortScale.ts's own rule). */
-    const level = computed(() => clampEffort(runSettingsOf({ effort: effort.value }).effort, provider.value, model.value, thinkingOn.value));
+    /* CLAMPED FOR DISPLAY, NEVER WRITTEN BACK (effortScale.ts's own rule). */
+    const level = computed(() => {
+        const picked = profile.value === undefined ? runSettingsOf({ effort: effort.value }).effort : (effort.value ?? ``);
+        return clampEffort(picked, provider.value, model.value, thinkingOn.value);
+    });
 
-    const thinkingOffered = computed(() => thinkingOfferedFor(provider.value));
+    const thinkingOffered = computed(() => thinkingOfferedFor(provider.value, model.value, harness.value));
 
     // Fast speed exists only where the runtime, the route AND the model's own catalog row allow it, so the
     // control appears and disappears with the model instead of sitting greyed under an explanation nobody reads.

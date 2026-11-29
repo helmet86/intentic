@@ -1,6 +1,6 @@
 import type { CapabilityCatalogEntry } from "@intentic/capability-catalog";
 import { type CapabilityField, fieldApplies } from "@intentic/extension-manifest";
-import { LOCAL_MODEL_WINDOW_MAX, LOCAL_MODEL_WINDOW_MIN } from "@intentic/sandbox-contract/schemas/capabilities";
+import { EndpointReasoningProfileSchema, LOCAL_MODEL_WINDOW_MAX, LOCAL_MODEL_WINDOW_MIN } from "@intentic/sandbox-contract/schemas/capabilities";
 import { type ForticlientConnection, isForticlientCiphertext } from "@intentic/sandbox-contract/schemas/vpn";
 import { VAULTED } from "@intentic/sandbox-contract/policy/capability-secrets";
 import { t } from "@intentic/ui/i18n";
@@ -69,7 +69,19 @@ export const nameError = (name: string): string | undefined => {
 // fieldMissing. The first rule to object is what the field shows.
 type FieldRule = (field: CapabilityField, value: string) => string | undefined;
 
+export const reasoningProfileFrom = (value: string) => {
+    try {
+        return EndpointReasoningProfileSchema.parse(JSON.parse(value));
+    } catch {
+        return undefined;
+    }
+};
+
 const RULES: readonly FieldRule[] = [
+    (field, value) =>
+        field.key !== `reasoning` || field.multiline !== true || reasoningProfileFrom(value) !== undefined
+            ? undefined
+            : t(`capabilities.form.invalidReasoningProfile`),
     (field, value) =>
         !field.secret && field.key.toLowerCase().includes(`url`) && !parsesAsUrl(value) ? t(`capabilities.form.invalidUrl`) : undefined,
     // Ciphertext lifted straight from a FortiClient config; the daemon rejects it, so refuse it before

@@ -2706,6 +2706,10 @@
                     }
                 },
                 "fields": {
+                    "reasoning": {
+                        "label": "Reasoning (JSON)",
+                        "hint": "Use defaults for all models and models for exact IDs. effortMode accepts inherit or omit. thinking accepts inherit, on or off. allowedEfforts is a list. budgetTokens and chatTemplateKwargs apply on OpenCode direct."
+                    },
                     "apiKey": {
                         "hint": "Empty is fine: most self-hosted servers have no auth.",
                         "label": "API key"
@@ -2786,6 +2790,7 @@
             "renaming": "Renaming {name} to {to}"
         },
         "form": {
+            "invalidReasoningProfile": "Enter a valid reasoning profile in JSON.",
             "advanced": "Advanced",
             "browserAdvanced": "Let the agent sign in for you (optional)",
             "fieldRequired": "This field is required.",
@@ -3394,6 +3399,7 @@
             "commands": "Commands"
         },
         "slashCommands": {
+            "endpointNoEffort": "To choose an effort for this model, add a profile under Advanced → Reasoning on its Model endpoint card.",
             "help": "List the commands you can use here",
             "usage": "Show this chat's plan usage and when it resets",
             "context": "Show how full this chat's context window is",
@@ -5349,6 +5355,7 @@
             }
         },
         "effortScale": {
+            "default": "Default",
             "minimal": "Minimal",
             "low": "Low",
             "medium": "Medium",

@@ -414,6 +414,7 @@
             "bundleFailed": "Nie udało się zebrać pakietu diagnostycznego"
         },
         "agentStatus": {
+            "invalidModelRequest": "Nieprawidłowe żądanie do modelu",
             "landDetails": "Szczegóły błędu",
             "landWorkKept": "Twoje zmiany nadal są na gałęzi {branch}. Sprawdź szczegóły błędu lub otwórz czat przed ponownym scaleniem.",
             "approvalNeeded": "Potrzebna zgoda",
@@ -2654,6 +2655,10 @@
                     }
                 },
                 "fields": {
+                    "reasoning": {
+                        "label": "Rozumowanie (JSON)",
+                        "hint": "Użyj defaults dla wszystkich modeli, a models dla dokładnych identyfikatorów. effortMode przyjmuje inherit lub omit. thinking przyjmuje inherit, on lub off. allowedEfforts to lista. budgetTokens i chatTemplateKwargs działają przy bezpośrednim połączeniu OpenCode."
+                    },
                     "apiKey": {
                         "hint": "Puste też jest w porządku: większość serwerów hostowanych samodzielnie nie ma uwierzytelniania.",
                         "label": "Klucz API"
@@ -2785,6 +2790,7 @@
             "renaming": "Zmiana nazwy {name} na {to}"
         },
         "form": {
+            "invalidReasoningProfile": "Wprowadź prawidłowy profil rozumowania w formacie JSON.",
             "advanced": "Zaawansowane",
             "browserAdvanced": "Pozwól agentowi logować się za Ciebie (opcjonalnie)",
             "fieldRequired": "To pole jest wymagane.",
@@ -3393,6 +3399,7 @@
             "commands": "Polecenia"
         },
         "slashCommands": {
+            "endpointNoEffort": "Aby wybrać poziom wysiłku dla tego modelu, dodaj profil w sekcji Zaawansowane → Rozumowanie na karcie jego punktu końcowego.",
             "help": "Pokaż polecenia, których możesz tu użyć",
             "usage": "Pokaż wykorzystanie planu w tym czacie i kiedy się odnowi",
             "context": "Pokaż, jak pełne jest okno kontekstu tego czatu",
@@ -3761,6 +3768,7 @@
             "workspaceRepairedLayers": "Kopię odbudowano; odłożono {count} warstwę zależności, zainstaluj ponownie w razie potrzeby. | Kopię odbudowano; odłożono {count} warstwy zależności, zainstaluj ponownie w razie potrzeby. | Kopię odbudowano; odłożono {count} warstw zależności, zainstaluj ponownie w razie potrzeby."
         },
         "failure": {
+            "request": "Model odrzucił żądanie. Sprawdź ustawienia rozumowania i szablonu rozmowy.",
             "access": "Dostawca odrzucił to konto: jego plan lub organizacja na to nie pozwala.",
             "signedOut": "Dostawca nie akceptuje już logowania tego konta.",
             "outage": "Dostawca nie odpowiedział.",
@@ -5347,6 +5355,7 @@
             }
         },
         "effortScale": {
+            "default": "Domyślnie",
             "minimal": "Minimalny",
             "low": "Niski",
             "medium": "Średni",

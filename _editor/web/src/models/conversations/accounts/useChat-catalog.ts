@@ -107,6 +107,7 @@ const loadProviderModelsOnce = async (target: AgentProvider): Promise<void> => {
                 label: entry.label,
                 value: entry.id,
                 ...(entry.efforts !== undefined ? { efforts: entry.efforts } : {}),
+                ...(entry.endpointReasoning !== undefined ? { endpointReasoning: entry.endpointReasoning } : {}),
                 ...(entry.description !== undefined ? { description: entry.description } : {}),
                 ...(entry.badges !== undefined ? { badges: entry.badges } : {}),
             };

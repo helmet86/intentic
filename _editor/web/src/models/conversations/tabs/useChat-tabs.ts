@@ -1,3 +1,4 @@
+import { endpointIdOf } from "@intentic/sandbox-contract/models/agent-catalog";
 import { sandboxRef, sandboxShallowRef, sandboxValue } from "@intentic/extension-api";
 import { computed, ref, watch } from "vue";
 import { reloadOnHotUpdate } from "../../../app/hotReload";
@@ -201,7 +202,7 @@ const restoredPicks = (tab: StoredTab, isolated: boolean): Partial<Picks> => ({
               // Same for a model a thin catalog moved it off: the debt outlives the window that took it on.
               displacedModel: tab.displacedModel,
           }),
-    ...(tab.thinking === undefined ? {} : { thinking: tab.thinking }),
+    ...((tab.provider !== undefined && endpointIdOf(tab.provider) !== undefined) || tab.thinking !== undefined ? { thinking: tab.thinking } : {}),
     ...(tab.fast === undefined ? {} : { fast: tab.fast }),
     // Auto is this chat's unanswered question, not re-derivable from a draft.
     ...(tab.auto === undefined ? {} : { auto: tab.auto }),

@@ -1,3 +1,4 @@
+import { reasoningProfileFrom } from "./form";
 import { t } from "@intentic/ui/i18n";
 import type { AddCapabilityInput } from "@intentic/capability-catalog";
 import type { RemoteRefs } from "@intentic/sandbox-contract/schemas/git/remote-refs";
@@ -18,7 +19,18 @@ import { useTier } from "../../client/sandbox/useTier";
 
 // A catalog form's answer as the daemon takes it: the form fills config by field, as strings, and the daemon's schema
 // coerces and validates it, refusing what does not fit in its own words; checking it here would pre-empt those.
-const asDeclared = (input: AddCapabilityInput): ProcedureInput<`capabilities.add`> => input as ProcedureInput<`capabilities.add`>;
+const asDeclared = (input: AddCapabilityInput): ProcedureInput<`capabilities.add`> => {
+    const json = input.config[`reasoning`];
+    if (input.kind !== `endpoint` || json === undefined) {
+        return input as ProcedureInput<`capabilities.add`>;
+    }
+    const reasoning = reasoningProfileFrom(json);
+    if (reasoning === undefined) {
+        throw new Error(t(`capabilities.form.invalidReasoningProfile`));
+    }
+    // The other endpoint fields are still parsed by the wire schema, like every capability form field.
+    return { ...input, config: { ...input.config, reasoning } } as ProcedureInput<`capabilities.add`>;
+};
 
 // Named for the background loader (composables/prefetch), which warms the "+" view's list into this same entry.
 export const capabilitiesKey = rpcKey(`capabilities.list`);

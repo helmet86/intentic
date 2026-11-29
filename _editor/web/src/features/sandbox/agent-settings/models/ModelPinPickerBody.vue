@@ -6,6 +6,7 @@ import PickerRunSettings from "../../../chat/models/run-settings/PickerRunSettin
 import PickerFooter from "../../../chat/models/PickerFooter.vue";
 import { loopRowShown, offeredLoops } from "../../../../models/providers/offeredLoops";
 import type { PickerEntry } from "../../../../models/conversations/accounts/modelPickerState";
+import { endpointReasoningOf } from "../../../../models/providers/effortScale";
 import { carryPinKnobs, defaultPinRunSettings, honoredPinKnobs, usePickerRunSettings } from "../../../../models/providers/pickerRunSettings";
 import { useChat } from "../../../../models/conversations/run/useChat";
 
@@ -74,12 +75,13 @@ const configure = (patch: Partial<ModelPin>): void => {
 /* A pick answers and closes, like the composer; the controls below write through and stay open as entry settings. */
 const pick = (entry: PickerEntry): void => {
     const targetHarness = pin?.provider === entry.provider ? (pin.harness ?? `native`) : `native`;
+    const changedProfile = pin?.model !== entry.value && endpointReasoningOf(entry.provider, entry.value) !== undefined;
     const next =
-        pin?.provider === entry.provider && pin !== undefined
+        pin !== undefined && pin.provider === entry.provider && !changedProfile
             ? { ...pin, model: entry.value }
             : {
-                  ...defaultPinRunSettings(entry.provider, targetHarness),
-                  ...carryPinKnobs(pin, entry.provider, targetHarness),
+                  ...defaultPinRunSettings(entry.provider, targetHarness, entry.value),
+                  ...carryPinKnobs(pin, entry.provider, targetHarness, entry.value),
                   provider: entry.provider,
                   model: entry.value,
               };

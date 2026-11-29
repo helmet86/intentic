@@ -1,4 +1,4 @@
-import type { CapabilityCatalogEntry } from "@intentic/capability-catalog";
+import { CAPABILITY_CATALOG, type CapabilityCatalogEntry } from "@intentic/capability-catalog";
 import type { ForticlientConnection } from "@intentic/sandbox-contract/schemas/vpn";
 import { VAULTED } from "@intentic/sandbox-contract/policy/capability-secrets";
 import {
@@ -19,6 +19,7 @@ import {
     nameError,
     placeholderFor,
     refusedInFold,
+    reasoningProfileFrom,
     seedValues,
     shownFields,
     submitAnywayWord,
@@ -419,4 +420,17 @@ test(`a credential or address is sent without invisible characters, and a label 
         token: `sk-abc`,
         name: `👩\u200D💻 team`,
     });
+});
+
+test("the endpoint form round-trips reasoning JSON, rejects invalid entries and removes a cleared profile", () => {
+    const endpoint = CAPABILITY_CATALOG.find((entry) => entry.id === `endpoint`)!;
+    const field = endpoint.fields.find((entry) => entry.key === `reasoning`)!;
+    const profile = { defaults: { allowedEfforts: [`high`] }, models: { qwen: { effortMode: `omit` as const } } };
+    const reasoning = JSON.stringify(profile, null, 2);
+    const values = seedValues(endpoint, { baseUrl: `https://models.example`, reasoning }, {});
+    expect(field.advanced).toBe(true);
+    expect(fieldInvalid(field, values[`reasoning`])).toBeUndefined();
+    expect(fieldInvalid(field, `{"defaults":{"budgetTokens":0}}`)).toBe(`Enter a valid reasoning profile in JSON.`);
+    expect(reasoningProfileFrom(buildConfig(endpoint, values)[`reasoning`]!)).toEqual(profile);
+    expect(buildConfig(endpoint, { ...values, reasoning: `` })).toEqual({ baseUrl: `https://models.example`, protocol: `openai` });
 });

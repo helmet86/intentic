@@ -280,7 +280,7 @@ export const conversationView = (conversation: ComputedRef<Conversation>, cardOf
         set: (value) => conversation.value.selection.apply({ kind: `setEffort`, effort: value }),
     }),
     thinking: computed<boolean>({
-        get: () => conversation.value.selection.thinking.value,
+        get: () => conversation.value.selection.thinking.value ?? true,
         set: (value) => conversation.value.selection.apply({ kind: `setThinking`, thinking: value }),
     }),
     // Three values since they answer different questions: what was picked, whether picking is even offered here, and

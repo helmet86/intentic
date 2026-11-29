@@ -1,8 +1,8 @@
 import { providerTraits } from "@intentic/sandbox-contract/models/providers/provider-traits";
 import type { AgentHarness, AgentProvider } from "@intentic/sandbox-contract/schemas/agent";
-import { capabilitiesOf, type CatalogOption, effortAllowed, EFFORT_TIERS } from "@intentic/sandbox-contract/models/agent-catalog";
+import { capabilitiesOf, type CatalogOption, effortAllowed, endpointIdOf, EFFORT_TIERS } from "@intentic/sandbox-contract/models/agent-catalog";
 import { NATIVE_PROVIDERS, type NativeProvider } from "@intentic/sandbox-contract/models/provider-specs";
-import { keyedBeside, providerModels } from "./providerCatalog";
+import { keyedBeside, providerDefaultModel, providerModels } from "./providerCatalog";
 import { t } from "@intentic/ui/i18n";
 
 // Which reasoning tiers a model offers, and what a pick runs at: a scale is a property of the model, not the provider
@@ -38,6 +38,14 @@ const ladderOwner = (provider: AgentProvider): NativeProvider | undefined =>
 // here, would set it.
 export const ownsReasoning = (provider: AgentProvider, harness: AgentHarness): boolean => capabilitiesOf(provider, harness).runtime === `acp`;
 
+const rowFor = (provider: AgentProvider, modelId: string | undefined) =>
+    (providerModels.value[provider] ?? []).find((option) => option.value === (modelId || providerDefaultModel.value[provider]));
+
+export const endpointReasoningOf = (provider: AgentProvider, modelId: string | undefined) =>
+    endpointIdOf(provider) === undefined ? undefined : rowFor(provider, modelId)?.endpointReasoning;
+
+const labelFor = (value: string): string => (Object.hasOwn(EFFORT_LABELS, value) ? EFFORT_LABELS[value]!() : value);
+
 // The tiers a catalog publishes for one model, when it publishes any.
 const publishedEfforts = (provider: AgentProvider, modelId: string | undefined): readonly string[] | undefined => {
     const efforts = (providerModels.value[provider] ?? []).find((option) => option.value === modelId)?.efforts;
@@ -48,17 +56,39 @@ const publishedEfforts = (provider: AgentProvider, modelId: string | undefined):
 // endpoint's catalog first, then the same model's row on the sign-in it sits beside, then that sign-in's floor.
 // `thinking` undefined is a third state (unpinned, not off); empty for an ACP agent and for an endpoint no vendor owns.
 export const effortsFor = (provider: AgentProvider, modelId: string | undefined, thinking: boolean | undefined): CatalogOption[] => {
+    const reasoning = endpointReasoningOf(provider, modelId);
+    if (reasoning !== undefined) {
+        const declared = reasoning.effortMode === `omit` ? [] : (rowFor(provider, modelId)?.efforts ?? []);
+        return declared.map((value) => ({ label: labelFor(value), value }));
+    }
     const owner = ladderOwner(provider);
     if (owner === undefined) {
         return [];
     }
     const scale = publishedEfforts(provider, modelId) ?? publishedEfforts(owner, modelId) ?? floorFor(owner);
-    return scale.filter((value) => effortAllowed(value, owner, thinking)).map((value) => ({ label: EFFORT_LABELS[value]?.() ?? value, value }));
+    return scale.filter((value) => effortAllowed(value, owner, thinking)).map((value) => ({ label: labelFor(value), value }));
+};
+
+// The explicit default is an unset pin. An empty declared ladder still offers the reset in /effort.
+export const effortChoicesFor = (
+    provider: AgentProvider,
+    modelId: string | undefined,
+    thinking: boolean | undefined,
+    resetWhenEmpty = false,
+): CatalogOption[] => {
+    const levels = effortsFor(provider, modelId, thinking);
+    return endpointReasoningOf(provider, modelId) === undefined || (levels.length === 0 && !resetWhenEmpty)
+        ? levels
+        : [{ label: t(`chat.effortScale.default`), value: `` }, ...levels];
 };
 
 // The tier a selection actually runs at: the pick itself if offered, else the strongest weaker tier the model has (or
 // its weakest). An off-scale effort lights no segment and sends a tier the runtime never accepted.
 export const clampEffort = (effort: string, provider: AgentProvider, modelId: string | undefined, thinking: boolean | undefined): string => {
+    const reasoning = endpointReasoningOf(provider, modelId);
+    if (reasoning !== undefined) {
+        return reasoning.effortMode === `omit` ? `` : effort;
+    }
     const offered = effortsFor(provider, modelId, thinking).map((option) => option.value);
     if (offered.length === 0 || offered.includes(effort)) {
         return effort;

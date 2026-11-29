@@ -13,7 +13,7 @@ import {
 } from "@intentic/sandbox-contract/models/agent-catalog";
 import { KEY_PROVIDERS, keyBeside, keyNamedByDefault } from "@intentic/sandbox-contract/models/key-providers";
 import { compareModelIds, familyOf } from "@intentic/sandbox-contract/models/model-order";
-import type { HelperOnly, ModelBadge } from "@intentic/sandbox-contract/schemas/providers/provider-oauth";
+import type { HelperOnly, Model, ModelBadge } from "@intentic/sandbox-contract/schemas/providers/provider-oauth";
 import { humanizeModelId } from "@intentic/sandbox-contract/models/model-label";
 import { NATIVE_PROVIDERS, type NativeProvider, PROVIDER_SPECS } from "@intentic/sandbox-contract/models/provider-specs";
 import type { TrialHealth } from "@intentic/sandbox-contract/contracts/endpoints.contract";
@@ -27,6 +27,7 @@ import type { TrialHealth } from "@intentic/sandbox-contract/contracts/endpoints
 // (id-only rows render label-only).
 export interface ModelOption extends CatalogOption {
     readonly efforts?: readonly string[];
+    readonly endpointReasoning?: Model["endpointReasoning"];
     readonly description?: string;
     readonly badges?: readonly ModelBadge[];
     // Set where the model may write one-shot jobs (commit messages, titles) and never run a chat turn, and why.
