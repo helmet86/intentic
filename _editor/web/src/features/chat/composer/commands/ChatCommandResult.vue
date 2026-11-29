@@ -10,7 +10,7 @@ import { commandResultOf } from "../../../../models/conversations/commands/comma
 import type { SlashRow } from "../../../../models/conversations/commands/slashCommands";
 import { usePaneView } from "../../../../models/conversations/panel/useChat-view";
 import { currentChecklist } from "../../../../models/conversations/transcript/transcript";
-import { effortChoicesFor } from "../../../../models/providers/effortScale";
+import { effortChoicesFor, endpointReasoningLimited } from "../../../../models/providers/effortScale";
 import { modelLabelFor, providerDisplayLabel } from "../../../../models/providers/providerCatalog";
 import { poolResetNote } from "../../../../models/providers/usageNotes";
 import { formatRemaining, planHeadroom, usageStatusFor } from "../../../../models/providers/usageStatus";
@@ -43,7 +43,8 @@ const context = computed(() => {
 // Whether the agent can free the window up itself, which the context answer then says how.
 const compacts = computed(() => availableCommands.value.some((command) => command.name === `compact`));
 const todos = computed(() => currentChecklist(messages.value));
-const levels = computed(() => effortChoicesFor(provider.value, model.value, selection.value.thinking.value, true));
+const levels = computed(() => effortChoicesFor(provider.value, model.value, selection.value.thinking.value, true, selection.value.harness.value));
+const reasoningLimited = computed(() => endpointReasoningLimited(provider.value, model.value, selection.value.harness.value));
 const status = computed(() => [
     { label: t(`shared.model`), value: `${providerDisplayLabel(provider.value)} · ${modelLabelFor(provider.value, model.value)}` },
     ...(selection.value.capabilities.value.effort && !selection.value.auto.value
@@ -136,17 +137,20 @@ const pickEffort = (value: string, label: string): void => {
             <p v-else>{{ t(`chat.slashCommands.noTodos`) }}</p>
         </template>
 
-        <div v-else-if="result.kind === `effort`" class="flex flex-wrap gap-1">
-            <button
-                v-for="level in levels"
-                :key="level.value"
-                type="button"
-                class="ui-row-select rounded-md px-2 py-0.5"
-                :class="{ 'ui-row-select-on': level.value === selection.effort.value }"
-                @click="pickEffort(level.value, level.label)"
-            >
-                {{ level.label }}
-            </button>
-        </div>
+        <template v-else-if="result.kind === `effort`">
+            <p v-if="reasoningLimited">{{ t(`chat.pickerRunSettings.endpointReasoningLimited`) }}</p>
+            <div class="flex flex-wrap gap-1">
+                <button
+                    v-for="level in levels"
+                    :key="level.value"
+                    type="button"
+                    class="ui-row-select rounded-md px-2 py-0.5"
+                    :class="{ 'ui-row-select-on': level.value === selection.effort.value }"
+                    @click="pickEffort(level.value, level.label)"
+                >
+                    {{ level.label }}
+                </button>
+            </div>
+        </template>
     </div>
 </template>

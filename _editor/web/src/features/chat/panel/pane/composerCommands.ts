@@ -20,7 +20,7 @@ import type { Conversation } from "../../../../models/conversations/session/conv
 import { startAgent } from "../../../../models/fleet/agentActions";
 import { useAgents } from "../../../../models/fleet/useAgents";
 import { providerWithheld } from "../../../../models/providers/aiReach";
-import { effortChoicesFor, endpointReasoningOf } from "../../../../models/providers/effortScale";
+import { effortChoicesFor, endpointEffortModeOf } from "../../../../models/providers/effortScale";
 import type { InputHistory } from "../../drafts/inputHistory";
 import { modeOptions } from "../../models/catalog";
 
@@ -101,14 +101,15 @@ const answersOf = (
             return note(typed, t(`chat.slashCommands.modelSet`, { model: entry.label }));
         },
         effort: (args: string, typed: string): CommandResult | undefined => {
-            const { provider, model, thinking, auto, capabilities } = selection();
-            const levels = auto.value || !capabilities.value.effort ? [] : effortChoicesFor(provider.value, model.value, thinking.value, true);
+            const { provider, model, thinking, auto, capabilities, harness } = selection();
+            const levels =
+                auto.value || !capabilities.value.effort ? [] : effortChoicesFor(provider.value, model.value, thinking.value, true, harness.value);
             if (levels.length === 0) {
                 const missingProfile =
                     !auto.value &&
                     endpointIdOf(provider.value) !== undefined &&
                     !isTrialProvider(provider.value) &&
-                    endpointReasoningOf(provider.value, model.value) === undefined;
+                    endpointEffortModeOf(provider.value, model.value) === undefined;
                 return note(typed, missingProfile ? t(`chat.slashCommands.endpointNoEffort`) : t(`chat.slashCommands.noEffort`), `warning`);
             }
             if (args === ``) {

@@ -17,12 +17,14 @@ const {
     labelClass?: string;
 }>();
 
-const { provider, model, thinking, effort, capabilities, auto } = conversation.selection;
+const { provider, model, thinking, effort, capabilities, auto, harness } = conversation.selection;
 
 // Nothing to offer when the runtime takes no effort at all (an ACP agent owns its own reasoning settings, and
 // OpenCode drops the field entirely), and nothing while Auto is armed: that ladder is the FALLBACK model's, and the
 // reading answers for effort itself — the rule the picker's footer already keeps (ChatModelPicker.vue).
-const efforts = computed(() => (capabilities.value.effort && !auto.value ? effortChoicesFor(provider.value, model.value, thinking.value) : []));
+const efforts = computed(() =>
+    capabilities.value.effort && !auto.value ? effortChoicesFor(provider.value, model.value, thinking.value, false, harness.value) : [],
+);
 </script>
 
 <template>

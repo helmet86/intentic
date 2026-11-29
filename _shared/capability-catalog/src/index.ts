@@ -907,7 +907,7 @@ export const CAPABILITY_CATALOG: readonly CapabilityCatalogEntry[] = [
             {
                 key: "reasoning",
                 label: "Reasoning (JSON)",
-                hint: "Use defaults for all models and models for exact IDs. effortMode accepts inherit or omit. thinking accepts inherit, on or off. allowedEfforts is a list. budgetTokens and chatTemplateKwargs apply on OpenCode direct.",
+                hint: "Use defaults for all models and models for exact IDs. With inherit, an empty or missing allowedEfforts list keeps the existing scale. Use omit to send no effort. thinking (inherit, on or off), budgetTokens and chatTemplateKwargs apply only through OpenCode on an OpenAI-compatible endpoint.",
                 optional: true,
                 advanced: true,
                 multiline: true,

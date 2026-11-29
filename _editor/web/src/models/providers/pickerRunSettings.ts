@@ -3,7 +3,15 @@ import type { AgentHarness, AgentProvider, ModelPin } from "@intentic/sandbox-co
 import { capabilitiesOf, fastAllowed, loopLabel, loopOf } from "@intentic/sandbox-contract/models/agent-catalog";
 import { computed, type Ref } from "vue";
 import { t } from "@intentic/ui/i18n";
-import { clampEffort, effortChoicesFor, effortLabelOf, effortsFor, endpointReasoningOf, ownsReasoning } from "./effortScale";
+import {
+    clampEffort,
+    effortChoicesFor,
+    effortLabelOf,
+    endpointEffortModeOf,
+    endpointReasoningLimited,
+    endpointReasoningOf,
+    ownsReasoning,
+} from "./effortScale";
 import { providerModels } from "./providerCatalog";
 import { offeredLoops, selectedLoop } from "./offeredLoops";
 
@@ -50,12 +58,9 @@ export const defaultPinRunSettings = (
     harness: AgentHarness,
     model?: string,
 ): Partial<Pick<ModelPin, `effort` | `thinking` | `fast`>> => {
-    if (endpointReasoningOf(provider, model) !== undefined) {
-        return {};
-    }
     return {
-        ...(pinsEffort(provider, harness) ? { effort: DEFAULT_EFFORT } : {}),
-        ...(thinkingOfferedFor(provider) ? { thinking: DEFAULT_THINKING } : {}),
+        ...(endpointEffortModeOf(provider, model) === undefined && pinsEffort(provider, harness) ? { effort: DEFAULT_EFFORT } : {}),
+        ...(endpointReasoningOf(provider, model) === undefined && thinkingOfferedFor(provider) ? { thinking: DEFAULT_THINKING } : {}),
     };
 };
 
@@ -100,8 +105,10 @@ const pinLoopWord = (pin: ModelPin): readonly string[] => {
 
 export const pinKnobSummary = (pin: ModelPin): string | undefined => {
     const honored = honoredPinKnobs(pin);
+    const harness = honored.harness ?? `native`;
     const takesEffort =
-        capabilitiesOf(honored.provider, honored.harness ?? `native`).effort && effortsFor(honored.provider, honored.model, honored.thinking).length > 0;
+        capabilitiesOf(honored.provider, harness).effort &&
+        effortChoicesFor(honored.provider, honored.model, honored.thinking, false, harness).length > 0;
     const effort =
         effortLabelOf(honored.effort, honored.provider, honored.model, honored.thinking) ??
         (takesEffort ? t(`chat.pickerRunSettings.defaultEffort`) : undefined);
@@ -151,12 +158,13 @@ export const usePickerRunSettings = (
             return [];
         }
         const hasPin = effort.value !== undefined && effort.value !== ``;
-        return effortChoicesFor(provider.value, model.value, thinkingOn.value, hasPin);
+        return effortChoicesFor(provider.value, model.value, thinkingOn.value, hasPin, harness.value);
     });
 
     /* CLAMPED FOR DISPLAY, NEVER WRITTEN BACK (effortScale.ts's own rule). */
     const level = computed(() => {
-        const picked = profile.value === undefined ? runSettingsOf({ effort: effort.value }).effort : (effort.value ?? ``);
+        const picked =
+            endpointEffortModeOf(provider.value, model.value) === undefined ? runSettingsOf({ effort: effort.value }).effort : (effort.value ?? ``);
         return clampEffort(picked, provider.value, model.value, thinkingOn.value);
     });
 
@@ -175,7 +183,8 @@ export const usePickerRunSettings = (
     // Exactly what the component will draw, row for row — see `effortRow` above for why the switch is counted.
     const effortShown = computed(() => effortRow && efforts.value.length > 0);
 
-    const hasContent = computed(() => effortShown.value || thinkingOffered.value || fastOffered.value);
+    const reasoningLimited = computed(() => endpointReasoningLimited(provider.value, model.value, harness.value));
+    const hasContent = computed(() => effortShown.value || thinkingOffered.value || fastOffered.value || reasoningLimited.value);
 
-    return { efforts, level, thinkingOn, thinkingOffered, fastOffered, hasContent };
+    return { efforts, level, thinkingOn, thinkingOffered, fastOffered, reasoningLimited, hasContent };
 };

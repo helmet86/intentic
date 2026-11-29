@@ -202,9 +202,9 @@ it(`says nothing at all when the runtime is the ceiling`, () => {
 
 /* THE CHIPS ARE THE SHARED CONTROL NOW (PickerRunSettings), and this is what "unified" has to mean on screen. */
 it(`asks the thinking question with the shared chip`, () => {
-    const { element, conversation } = mount(CEILING);
+    const { element } = mount(CEILING);
 
-    expect(chips(element)).toEqual({ "Extended thinking": conversation.selection.thinking.value });
+    expect(chips(element)).toEqual({ "Extended thinking": false });
     expect(chip(element, `Extended thinking`).checked).toBe(false);
 });
 
@@ -390,4 +390,20 @@ it(`says nothing about terms where the vendor sanctions the loop`, () => {
     const { element } = mount(CEILING);
 
     expect(element.querySelector(`.cursor-help`)).toBeNull();
+});
+
+it(`shows the OpenCode-only settings note for a profiled endpoint on Claude Code`, () => {
+    const provider = `endpoint/reasoning`;
+    const previous = providerModels.value;
+    providerModels.value = {
+        ...previous,
+        [provider]: [{ value: MODEL, label: `A model`, efforts: [`minimal`, `none`], endpointReasoning: { effortMode: `inherit`, thinking: `on` } }],
+    };
+    try {
+        const { element } = mount({ provider, harness: `claude-code` });
+        expect(element.textContent).toContain(`Endpoint thinking, token budget and template arguments apply only through OpenCode.`);
+        expect(chips(element)).toEqual({});
+    } finally {
+        providerModels.value = previous;
+    }
 });

@@ -18,7 +18,7 @@ import { supportsRoute } from "../../../client/sandbox/useDaemonRoutes";
 import { daemonRecordsSwitches } from "../../../client/sandbox/daemon/recordedSwitches";
 import { followPick } from "./queueCalls";
 import { runServing } from "../accounts/runServing";
-import { clampEffort, endpointReasoningOf, ownsReasoning } from "../../providers/effortScale";
+import { clampEffort, endpointEffortModeOf, endpointReasoningOf, ownsReasoning } from "../../providers/effortScale";
 import { capabilitiesHere } from "../run/computerRuntime";
 import { rememberedHarnessFor, rememberedModelFor, rememberedProviderFor, rememberHarness, rememberPick, turnDefaults } from "../run/turnDefaults";
 import { accountIntent, readsAsContinuing, type SessionRef, type TurnSettings } from "../run/turnRequest";
@@ -157,6 +157,7 @@ export class ComposerSelection {
     readonly movedFrom = computed(() => this.state.value.movedFrom);
     readonly displacedModel = computed(() => this.state.value.displacedModel);
     private readonly endpointReasoning = computed(() => endpointReasoningOf(this.provider.value, this.model.value));
+    private readonly endpointEffortMode = computed(() => endpointEffortModeOf(this.provider.value, this.model.value));
     readonly thinking = computed(() =>
         this.endpointReasoning.value === undefined ? (this.state.value.thinking ?? turnDefaults.thinking.value) : this.state.value.thinking,
     );
@@ -200,7 +201,7 @@ export class ComposerSelection {
         if (ownsReasoning(provider, this.harness.value)) {
             return ``;
         }
-        const fallback = endpointIdOf(provider) !== undefined && this.endpointReasoning.value === undefined ? turnDefaults.effort.value : ``;
+        const fallback = endpointIdOf(provider) !== undefined && this.endpointEffortMode.value === undefined ? turnDefaults.effort.value : ``;
         return clampEffort(this.effortPick.value || fallback, provider, this.model.value, this.thinking.value);
     });
 
@@ -248,7 +249,7 @@ export class ComposerSelection {
         if (model !== ``) {
             routing.model = model;
         }
-        if (effort !== `` || this.endpointReasoning.value !== undefined) {
+        if (effort !== `` || this.endpointEffortMode.value !== undefined) {
             routing.effort = effort;
         }
         if (named !== undefined) {

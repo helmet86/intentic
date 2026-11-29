@@ -2708,7 +2708,7 @@
                 "fields": {
                     "reasoning": {
                         "label": "Razonamiento (JSON)",
-                        "hint": "Usa defaults para todos los modelos y models para identificadores exactos. effortMode admite inherit u omit. thinking admite inherit, on u off. allowedEfforts es una lista. budgetTokens y chatTemplateKwargs se aplican cuando OpenCode se conecta directamente."
+                        "hint": "Usa defaults para todos los modelos y models para ID exactos. Con inherit, si allowedEfforts falta o está vacía, se mantiene la escala existente. Usa omit para no enviar un nivel de esfuerzo. thinking (inherit, on u off), budgetTokens y chatTemplateKwargs solo se aplican mediante OpenCode en un endpoint compatible con OpenAI."
                     },
                     "apiKey": {
                         "hint": "Puede quedar vacía: la mayoría de servidores autoalojados no tienen autenticación.",
@@ -4649,6 +4649,7 @@
             "spread": "{count} cuentas, repartidas automáticamente"
         },
         "pickerRunSettings": {
+            "endpointReasoningLimited": "El razonamiento, el presupuesto de tokens y los argumentos de plantilla del endpoint solo se aplican mediante OpenCode.",
             "defaultEffort": "esfuerzo predeterminado",
             "extendedThinking": "Razonamiento extendido",
             "fast": "rápido",

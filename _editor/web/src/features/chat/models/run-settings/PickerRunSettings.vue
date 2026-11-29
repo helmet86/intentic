@@ -43,7 +43,7 @@ const props = withDefaults(
     { effortRow: true, settings: true, loopChoosable: true, loopLocked: false, fastNotice: undefined },
 );
 
-const { efforts, level, thinkingOn, thinkingOffered, fastOffered } = usePickerRunSettings(
+const { efforts, level, thinkingOn, thinkingOffered, fastOffered, reasoningLimited } = usePickerRunSettings(
     toRef(props, `provider`),
     toRef(props, `model`),
     toRef(props, `harness`),
@@ -66,6 +66,8 @@ const chipsShown = computed(() => props.settings && (thinkingOffered.value || fa
                 <EffortMeter :efforts="efforts" :effort="level" class="shrink-0" @pick="emit(`update`, { effort: $event })" />
             </template>
         </SectionHeader>
+
+        <p v-if="settings && reasoningLimited" class="text-2xs text-muted">{{ t(`chat.pickerRunSettings.endpointReasoningLimited`) }}</p>
 
         <!-- THE TOOLBAR: the same shape for every provider, so the eye finds each control where it was on the last one. -->
         <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">

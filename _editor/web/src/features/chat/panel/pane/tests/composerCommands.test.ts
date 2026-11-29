@@ -174,12 +174,24 @@ test("an endpoint /effort uses the declared tiers and default clears the explici
     const { chat, run, answer, stop } = composerOf();
     providerModels.value = {
         ...providerModels.value,
-        [`endpoint/lab`]: [{ value: `qwen`, label: `Qwen`, efforts: [`deep`], endpointReasoning: { effortMode: `inherit`, thinking: `off` } }],
+        [`endpoint/lab`]: [
+            {
+                value: `qwen`,
+                label: `Qwen`,
+                efforts: [`deep`, `minimal`, `none`, `high`],
+                endpointReasoning: { effortMode: `inherit`, thinking: `off` },
+            },
+        ],
     };
     chat.selection.apply({ kind: `selectModel`, pick: { provider: `endpoint/lab`, value: `qwen` } });
     expect(chat.selection.turnSettings().effort).toBe(``);
     run(`/effort`);
     expect(answer()).toEqual({ kind: `effort`, typed: `effort` });
+    run(`/effort minimal`);
+    expect(chat.selection.turnSettings().effort).toBe(``);
+    run(`/effort none`);
+    expect(chat.selection.turnSettings().effort).toBe(``);
+    chat.selection.apply({ kind: `selectHarness`, harness: `opencode` });
     run(`/effort deep`);
     expect(chat.selection.turnSettings().effort).toBe(`deep`);
     run(`/effort default`);

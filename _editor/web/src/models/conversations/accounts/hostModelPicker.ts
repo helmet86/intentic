@@ -2,7 +2,7 @@ import { sandboxShallowRef } from "@intentic/extension-api";
 import type { AgentHarness, AgentProvider } from "@intentic/sandbox-contract/schemas/agent";
 import type { FixResume } from "@intentic/sandbox-contract/state/fix-attempt-plan";
 import { sendableEffort } from "@intentic/sandbox-contract/models/agent-catalog";
-import { endpointReasoningOf } from "../../providers/effortScale";
+import { endpointEffortModeOf, endpointReasoningOf } from "../../providers/effortScale";
 import { defaultPinRunSettings, type RunSettingsPatch } from "../../providers/pickerRunSettings";
 import { modelLabelFor } from "../../providers/providerCatalog";
 import { t } from "@intentic/ui/i18n";
@@ -97,7 +97,7 @@ export const commitModelPick = (resume?: FixResume): void => {
         return;
     }
     const effort =
-        endpointReasoningOf(pending.provider, pending.model) === undefined ? sendableEffort(pending.effort, pending.thinking) : pending.effort;
+        endpointEffortModeOf(pending.provider, pending.model) === undefined ? sendableEffort(pending.effort, pending.thinking) : pending.effort;
     settleModelPick({
         // Only a bar drawn over an attempt can name a verb; the answer says which one, or nothing, as the bar did.
         ...(resume !== undefined && pending.attempt !== undefined ? { resume } : {}),

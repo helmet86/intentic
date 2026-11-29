@@ -49,17 +49,32 @@ test("the picker and model pin share the declared endpoint scale and OpenCode th
     const model = `qwen`;
     providerModels.value = {
         ...previous,
-        [provider]: [{ value: model, label: `Qwen`, efforts: [`deep`], endpointReasoning: { effortMode: `inherit`, thinking: `off` } }],
+        [provider]: [
+            {
+                value: model,
+                label: `Qwen`,
+                efforts: [`minimal`, `none`, `deep`, `high`],
+                endpointReasoning: { effortMode: `inherit`, thinking: `off` },
+            },
+        ],
     };
     try {
         const picker = usePickerRunSettings(ref(provider), ref(model), ref(`opencode`), ref(undefined), ref(undefined));
         expect(picker.efforts.value).toEqual([
             { value: ``, label: `Default` },
+            { value: `minimal`, label: `Minimal` },
+            { value: `none`, label: `none` },
             { value: `deep`, label: `deep` },
+            { value: `high`, label: `High` },
         ]);
         expect(picker.level.value).toBe(``);
         expect(picker.thinkingOffered.value).toBe(true);
         expect(picker.thinkingOn.value).toBe(false);
+        expect(picker.reasoningLimited.value).toBe(false);
+        const claude = usePickerRunSettings(ref(provider), ref(model), ref(`claude-code`), ref(undefined), ref(undefined));
+        expect(claude.efforts.value.map(({ value }) => value)).toEqual([``, `high`]);
+        expect(claude.thinkingOffered.value).toBe(false);
+        expect(claude.reasoningLimited.value).toBe(true);
         const pin = { provider, model, harness: `opencode`, effort: `deep`, thinking: true } as const;
         expect(honoredPinKnobs(pin)).toEqual(pin);
         expect(defaultPinRunSettings(provider, `opencode`, model)).toEqual({});

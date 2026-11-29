@@ -2708,7 +2708,7 @@
                 "fields": {
                     "reasoning": {
                         "label": "Raisonnement (JSON)",
-                        "hint": "Utilisez defaults pour tous les modèles et models pour les identifiants exacts. effortMode accepte inherit ou omit. thinking accepte inherit, on ou off. allowedEfforts est une liste. budgetTokens et chatTemplateKwargs s’appliquent quand OpenCode se connecte directement."
+                        "hint": "Utilisez defaults pour tous les modèles et models pour les identifiants exacts. Avec inherit, une liste allowedEfforts vide ou absente conserve les niveaux existants. Utilisez omit pour ne pas envoyer de niveau d’effort. thinking (inherit, on ou off), budgetTokens et chatTemplateKwargs s’appliquent uniquement via OpenCode sur un point de terminaison compatible avec OpenAI."
                     },
                     "apiKey": {
                         "hint": "Vide, c'est bien : la plupart des serveurs auto-hébergés n'ont pas d'authentification.",
@@ -4649,6 +4649,7 @@
             "spread": "{count} comptes, répartis automatiquement"
         },
         "pickerRunSettings": {
+            "endpointReasoningLimited": "La réflexion, le budget de jetons et les arguments de gabarit du point de terminaison s’appliquent uniquement via OpenCode.",
             "defaultEffort": "effort par défaut",
             "extendedThinking": "Réflexion étendue",
             "fast": "rapide",

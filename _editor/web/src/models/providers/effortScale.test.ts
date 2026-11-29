@@ -141,17 +141,45 @@ describe(`the effort scale`, () => {
     });
 });
 
-test("an endpoint with no declared tiers offers only the explicit reset where needed", () => {
+test("an endpoint omitting effort offers only the explicit reset where needed", () => {
     const previous = providerModels.value;
     const provider = `endpoint/lab`;
     providerModels.value = {
         ...previous,
-        [provider]: [{ value: `local`, label: `Local`, efforts: [], endpointReasoning: { effortMode: `inherit` } }],
+        [provider]: [{ value: `local`, label: `Local`, efforts: [], endpointReasoning: { effortMode: `omit` } }],
     };
     try {
         expect(effortChoicesFor(provider, `local`, undefined)).toEqual([]);
         expect(effortChoicesFor(provider, `local`, undefined, true)).toEqual([{ label: `Default`, value: `` }]);
     } finally {
         providerModels.value = previous;
+    }
+});
+
+test("a keyed endpoint inherits its vendor ladder for an empty profile scale and for other models", () => {
+    const previous = providerModels.value;
+    const providers = endpointProviders.value;
+    const provider = `endpoint/lab`;
+    endpointProviders.value = [{ id: provider, label: `Lab`, kind: `endpoint`, beside: `codex` }];
+    providerModels.value = {
+        ...previous,
+        codex: [
+            { value: `a`, label: `A`, efforts: [`minimal`, `ultra`] },
+            { value: `b`, label: `B`, efforts: [`medium`, `high`] },
+        ],
+        [provider]: [
+            { value: `a`, label: `A`, endpointReasoning: { effortMode: `inherit`, thinking: `on` } },
+            { value: `b`, label: `B` },
+            { value: `c`, label: `C`, efforts: [`low`], endpointReasoning: { effortMode: `inherit` } },
+        ],
+    };
+    try {
+        const choices = (model: string) => effortChoicesFor(provider, model, undefined, true, `codex`).map(({ value }) => value);
+        expect(choices(`a`)).toEqual([`minimal`, `ultra`]);
+        expect(choices(`b`)).toEqual([`medium`, `high`]);
+        expect(choices(`c`)).toEqual([``, `low`]);
+    } finally {
+        providerModels.value = previous;
+        endpointProviders.value = providers;
     }
 });
