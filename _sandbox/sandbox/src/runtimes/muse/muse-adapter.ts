@@ -1,5 +1,5 @@
 import { errorMessage } from "@intentic/base/errors";
-import type { Capability } from "@intentic/sandbox-contract/schemas/capabilities";
+import type { Capability, EndpointEffortPolicy } from "@intentic/sandbox-contract/schemas/capabilities";
 import { endpointIdOf, isTrialProvider } from "@intentic/sandbox-contract/models/agent-catalog";
 import type { RoutedAgentTurn } from "@intentic/sandbox-contract/schemas/agent";
 import {
@@ -13,6 +13,7 @@ import {
     type TurnContext,
 } from "../../agent/providers/adapter.js";
 import type { MuseCredential } from "../../agent/providers/agent-request.js";
+import { endpointEffortFor, reasonedEndpointSpec } from "../../agent/providers/routes/model-routes.js";
 import { routedModel } from "../../agent/providers/harness-credentials.js";
 import { withAttachments } from "../../sessions/vocabulary/attachment-note.js";
 import { releasingMounts } from "../../agent/tools/turn-mounts.js";
@@ -43,9 +44,17 @@ const runMuseAgent = createMuseAgent();
 export type MuseAdapterDeps = TurnToolsDeps &
     DaemonServersDeps &
     ServiceabilityDeps &
-    Pick<Services, "capabilities" | "config" | "endpointModels" | "minted" | "sandboxSettings" | "wakeLocalModel" | "workspace">;
+    Pick<Services, "capabilities" | "config" | "endpointModels" | "logger" | "minted" | "sandboxSettings" | "wakeLocalModel" | "workspace">;
 
-type MuseCredentialPlan = { readonly ok: true; readonly credential: MuseCredential; readonly model?: string; readonly account?: string } | Extract<TurnArmPlan, { ok: false }>;
+type MuseCredentialPlan =
+    | {
+          readonly ok: true;
+          readonly credential: MuseCredential;
+          readonly model?: string;
+          readonly account?: string;
+          readonly endpointEffort?: EndpointEffortPolicy;
+      }
+    | Extract<TurnArmPlan, { ok: false }>;
 
 const META_REQUIRED = "Connect your Muse Code subscription in Sandbox ▸ Agent to run Muse Code.";
 
@@ -103,6 +112,7 @@ const endpointCredential = async (
     return {
         ok: true,
         model,
+        ...opt("endpointEffort", endpointEffortFor(config, model)),
         credential: {
             kind: "muse",
             // The translator's own bearer: the endpoint's key stays in the translator's config, never in Muse's env.
@@ -133,6 +143,19 @@ export const planMuseTurn = async (services: MuseAdapterDeps, input: RoutedAgent
     if (!credential.ok) {
         return credential;
     }
+    const reasoning = reasonedEndpointSpec(
+        services.logger,
+        {
+            provider: input.agent,
+            model: credential.model ?? "",
+            loop: "muse",
+            ...opt("endpointEffort", credential.endpointEffort),
+        },
+        context.base.spec,
+    );
+    if (!reasoning.ok) {
+        return reasoning;
+    }
     // The program comes down on first use: no published image may carry it (image-packs/muse.Dockerfile).
     try {
         await ensureMuseCli();
@@ -155,7 +178,7 @@ export const planMuseTurn = async (services: MuseAdapterDeps, input: RoutedAgent
         withAttachments(
             {
                 ...context.base,
-                spec: { ...context.base.spec, ...opt("model", credential.model), ...opt("steering", context.steering) },
+                spec: { ...reasoning.spec, ...opt("model", credential.model), ...opt("steering", context.steering) },
                 tools: { ...context.base.tools, ...opt("remote", remote.length > 0 ? remote : undefined), diagnostics: daemon.diagnostics },
                 hooks: { ...context.base.hooks, ...daemon.hooks },
                 credential: credential.credential,

@@ -1,5 +1,5 @@
 import { WORKSPACE_ROOT } from "@intentic/constants";
-import { link, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { link, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LOCAL_MODEL_INSTANT } from "@intentic/sandbox-contract/schemas/capabilities";
@@ -174,4 +174,32 @@ test("the last known list is replaced whole, never rewritten in place", async ()
     expect((await offline.models("local", { baseUrl: "http://127.0.0.1:40100/v1", protocol: "openai" })).models).toEqual([
         { id: "new", label: "new" },
     ]);
+});
+
+test("profile changes reapply to cached discovery and never become stale persisted model metadata", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "endpoint-reasoning-"));
+    try {
+        const models = { data: [{ id: "model/a" }, { id: "model/b" }] };
+        const fetchImpl = Object.assign(
+            async (url: string | URL | Request) => (String(url).endsWith("/v1/models") ? Response.json(models) : new Response(null, { status: 404 })),
+            { preconnect: fetch.preconnect },
+        );
+        const catalog = createEndpointCatalog(dir, fetchImpl);
+        const base = { baseUrl: "http://localhost:7000/v1", protocol: "openai" as const };
+        const profiled = await catalog.models("local", {
+            ...base,
+            reasoning: {
+                defaults: { allowedEfforts: ["high"], thinking: "on" },
+                models: { "model/b": { effortMode: "omit", thinking: "inherit" } },
+            },
+        });
+        expect(Object.fromEntries(profiled.models.map(({ id, efforts, endpointReasoning }) => [id, { efforts, endpointReasoning }]))).toEqual({
+            "model/a": { efforts: ["high"], endpointReasoning: { effortMode: "inherit", thinking: "on" } },
+            "model/b": { efforts: [], endpointReasoning: { effortMode: "omit" } },
+        });
+        expect((await catalog.models("local", base)).models.map((row) => row.endpointReasoning)).toEqual([undefined, undefined]);
+        expect(await readFile(join(dir, "local.json"), "utf8")).not.toContain("endpointReasoning");
+    } finally {
+        await rm(dir, { recursive: true, force: true });
+    }
 });

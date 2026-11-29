@@ -1,3 +1,4 @@
+import { reasonedEndpointSpec } from "../../providers/routes/model-routes.js";
 import type { HostDeviceReach } from "../../../hosts/self-host.js";
 import { type FleetReadDeps, fleetPressure } from "../../../runners/fleet-advice.js";
 import { join } from "node:path";
@@ -127,7 +128,6 @@ const harnessSpec = (
         ...words,
         ...opt("notes", notes),
         ...modelOf(credentials, input, fast, deps.config.intenticAgentModel),
-        ...opt("thinking", input.thinking),
         // Mid-turn steering (the /agent/steer queue streamAgent registered); Claude Code harness only.
         ...opt("steering", context.steering),
     };
@@ -208,6 +208,20 @@ export const planHarnessTurn = async (
     if (!resolved.ok) {
         return { ok: false, ...opt("code", resolved.code), message: resolved.message, ...opt("account", resolved.account) };
     }
+    const reasoning = reasonedEndpointSpec(
+        deps.logger,
+        {
+            provider: input.agent,
+            loop: "claude-code",
+            model: resolved.credentials.endpoint?.model ?? input.model ?? "",
+            ...opt("endpointEffort", resolved.credentials.endpointEffort),
+        },
+        { ...context.base.spec, ...opt("thinking", input.thinking) },
+    );
+    if (!reasoning.ok) {
+        return reasoning;
+    }
+    const planned = { ...context, base: { ...context.base, spec: reasoning.spec } };
     // Behind the privacy shield's gateway while it is on or watching; a policy that can't be read refuses the turn
     // rather than letting it run unshielded.
     let credential: HarnessCredential;
@@ -222,7 +236,11 @@ export const planHarnessTurn = async (
     // A sealed request reads nothing past its prompt: nothing is mounted for it and no hook is wired, so its credential,
     // behind the gateway like a turn's, and the model that credential resolves to are all this arm decides for it.
     if (context.base.policy.sealed === true) {
-        return armPlan(deps.agent, { ...context.base, spec: harnessSpec(deps, input, context, resolved.credentials, undefined), credential }, resolved.credentials.account);
+        return armPlan(
+            deps.agent,
+            { ...context.base, spec: harnessSpec(deps, input, planned, resolved.credentials, undefined), credential },
+            resolved.credentials.account,
+        );
     }
     // What this turn may reach out of the container, and the owner's own browsers: the cards peerToolsOf mounts, through
     // Services, since the hosts and webext subsystems reach back into this one.
@@ -268,7 +286,7 @@ export const planHarnessTurn = async (
             deps.config.historyRoot,
             input.conversationId,
             {
-                spec: harnessSpec(deps, input, context, resolved.credentials, surroundings),
+                spec: harnessSpec(deps, input, planned, resolved.credentials, surroundings),
                 policy: harnessPolicy(context.base.policy, settings, context),
             },
             gatedPlugins(mounts),

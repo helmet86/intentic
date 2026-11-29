@@ -1,4 +1,5 @@
 import type { AgentProvider } from "@intentic/sandbox-contract/schemas/agent";
+import type { EndpointEffortPolicy } from "@intentic/sandbox-contract/schemas/capabilities";
 import { endpointIdOf, loopsOf } from "@intentic/sandbox-contract/models/agent-catalog";
 import type { FleetCapacity } from "@intentic/sandbox-contract/models/plan-pools";
 import { providerSpec } from "@intentic/sandbox-contract/models/provider-specs";
@@ -34,6 +35,7 @@ export interface HarnessCredentials {
     // Re-mints `oauthToken` mid-turn on refusal; present only alongside a stored account's token.
     readonly refreshOauthToken?: (context: { readonly signal: AbortSignal }) => Promise<string | undefined>;
     readonly endpoint?: HarnessEndpoint;
+    readonly endpointEffort?: EndpointEffortPolicy;
     // Which stored account answered; undefined for the container-env or translator-subscription credential.
     readonly account?: string;
     // Set only on a routed turn; a native Claude turn leaves it absent and reports for itself.
@@ -121,7 +123,7 @@ export type HarnessCredentialsResult =
     | { readonly ok: true; readonly credentials: HarnessCredentials }
     | {
           readonly ok: false;
-          readonly code?: "subscription-required" | "claude-reauth" | "trial-unavailable";
+          readonly code?: "subscription-required" | "claude-reauth" | "trial-unavailable" | "invalid-model-request";
           readonly message: string;
           // The account the refusal is about, where it names one: what a reconnect badge belongs on.
           readonly account?: string;
@@ -171,6 +173,7 @@ const harnessOfRoute = (result: RouteResult): HarnessCredentialsResult => {
             ...opt("account", route.account),
             ...opt("allowance", route.allowance),
             ...opt("trial", route.trial),
+            ...opt("endpointEffort", route.endpointEffort),
         },
     };
 };

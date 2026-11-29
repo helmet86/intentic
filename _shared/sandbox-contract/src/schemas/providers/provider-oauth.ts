@@ -188,7 +188,14 @@ export type HelperOnly = z.infer<typeof HelperOnlySchema>;
 export const ModelSchema = z.object({
     id: z.string().describe("What to name when asking for this model."),
     label: z.string().describe("What to call it on screen."),
-    efforts: z.array(z.string()).optional().describe("The thinking levels it accepts, where the provider says. Empty means use your own defaults."),
+    efforts: z.array(z.string()).optional().describe("The thinking levels it accepts, where the provider says."),
+    endpointReasoning: z
+        .object({
+            effortMode: z.enum(["inherit", "omit"]),
+            thinking: z.enum(["on", "off"]).optional().describe("The default for the OpenCode direct thinking control, when supported."),
+        })
+        .optional()
+        .describe("A configured endpoint profile. Its empty efforts list means no selectable effort."),
     description: z
         .string()
         .optional()

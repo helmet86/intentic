@@ -84,6 +84,8 @@ export interface TurnSpec {
     readonly model?: string;
     // Reasoning controls forwarded to the model: effort level and extended thinking.
     readonly effort?: string;
+    // The endpoint profile validated this exact tier; Claude-specific tier repairs do not apply.
+    readonly endpointEffort?: true;
     readonly thinking?: boolean;
     // Ask the harness to serve this turn at fast speed; only ever set for a native Claude turn, never a routed one.
     readonly fast?: boolean;

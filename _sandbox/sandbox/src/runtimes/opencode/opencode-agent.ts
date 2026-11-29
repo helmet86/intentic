@@ -93,6 +93,7 @@ export interface OpenCodeTurn {
     readonly replacesBase?: true;
     // The reasoning tier the turn asked for, sent as the session's model variant where the model declares that tier.
     readonly effort?: string;
+    readonly thinking?: boolean;
     // The whole environment the session's shell runs with (OpenCode's `session.environment` replaces it outright): the
     // daemon's own, the turn's cli-kind credentials, its heavy-command lane and the conversation's workload stamp.
     readonly env?: Readonly<Record<string, string>>;
@@ -539,7 +540,7 @@ async function* runOpenCodeTurn(
     try {
         const mounts = turn.mounts ?? openCodeMounts(undefined, []);
         const provider = turn.provider ?? OPENCODE_XAI_PROVIDER;
-        const variant = turn.model === undefined ? undefined : openCode.variant(provider, turn.model, turn.effort);
+        const variant = turn.model === undefined ? undefined : openCode.variant(provider, turn.model, turn.effort, turn.thinking);
         const session = await sessionFor(c, turn, sessionRulesOf(turn, mounts), variant);
         const sessionId = session.id;
         sealedSession = turn.sealed === true ? sessionId : undefined;
@@ -950,6 +951,7 @@ const openCodeTurnOf =
             agent: message.agent,
             ...opt("replacesBase", replacesBase(request) ? (true as const) : undefined),
             ...opt("effort", request.spec.effort),
+            ...opt("thinking", request.credential.kind === "opencode-route" ? request.spec.thinking : undefined),
             ...opt("env", base.env),
             gate: base.gate,
             ...opt("relay", sealed ? undefined : request.hooks.relay),

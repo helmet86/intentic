@@ -1,3 +1,4 @@
+import { opt } from "../opt.js";
 import {
     type RunnerCredential,
     RunnerCredentialRefreshSchema,
@@ -101,6 +102,7 @@ export const parentCredentialSource = (identity: RunnerIdentity, logger: { warn:
                         ok: true,
                         credentials: {
                             endpoint: { baseUrl: runnerTranslatorUrl(identity.parentUrl), authToken: identity.token, model: answer.model },
+                            ...opt("endpointEffort", answer.endpointEffort),
                             ...(answer.trial === true ? { trial: true } : {}),
                         },
                     };
@@ -109,6 +111,7 @@ export const parentCredentialSource = (identity: RunnerIdentity, logger: { warn:
                         ok: true,
                         credentials: {
                             endpoint: { baseUrl: answer.baseUrl, authToken: answer.authToken, model: answer.model },
+                            ...opt("endpointEffort", answer.endpointEffort),
                             ...(answer.trial === true ? { trial: true } : {}),
                         },
                     };

@@ -34,7 +34,14 @@ import { type CodexCatalog, createCodexCatalog } from "./codex-catalog.js";
 import { writeCodexConfig } from "./codex-config.js";
 import { codexReadiness } from "./codex-readiness.js";
 import { CODEX_BINARY_MISSING, codexBinary } from "./codex-path.js";
-import { resolveRoute, type RouteDeps, routeReadiness, routeSlug } from "../../agent/providers/routes/model-routes.js";
+import {
+    type ModelRoute,
+    reasonedEndpointSpec,
+    resolveRoute,
+    type RouteDeps,
+    routeReadiness,
+    routeSlug,
+} from "../../agent/providers/routes/model-routes.js";
 import { fleetCapacityOf } from "../../usage/serviceability/serviceability.js";
 import { codexThreadExists } from "./codex-sessions.js";
 import { requireRootAgentExecution } from "../../workload/agent-execution.js";
@@ -87,7 +94,7 @@ export const createCodexSlice = (input: {
 export type CodexPlanDeps = TurnToolsDeps &
     DaemonServersDeps &
     RouteDeps &
-    Pick<Services, "cliProxy" | "codexAgent" | "codexModels" | "config" | "privacyShield" | "workspace" | "sandboxSettings">;
+    Pick<Services, "cliProxy" | "codexAgent" | "codexModels" | "config" | "logger" | "privacyShield" | "workspace" | "sandboxSettings">;
 
 // Which credential a Codex turn runs on, the model it names, and whose account the turn is stamped with: the
 // subscription through the translator (behind the privacy shield's gateway where one stands), the container's
@@ -98,6 +105,7 @@ type CodexRoute =
           readonly ok: true;
           readonly credential: CodexCredential;
           readonly model?: string;
+          readonly hostedRoute?: ModelRoute;
           readonly attribution?: string;
       }
     | Extract<TurnArmPlan, { ok: false }>;
@@ -158,6 +166,7 @@ const hostedCodexRoute = async (services: CodexPlanDeps, input: AgentTurn, provi
     return {
         ok: true,
         model: route.model,
+        hostedRoute: route,
         ...opt("attribution", route.attribution),
         credential: {
             kind: "codex-endpoint",
@@ -198,6 +207,13 @@ export const planCodexTurn = async (
     if (!route.ok) {
         return route;
     }
+    const reasoning =
+        route.hostedRoute === undefined
+            ? { ok: true as const, spec: context.base.spec }
+            : reasonedEndpointSpec(services.logger, route.hostedRoute, context.base.spec);
+    if (!reasoning.ok) {
+        return reasoning;
+    }
     // A hosted route named its model already; for ChatGPT an empty model resolves the catalog default (discovery, never
     // empty), and an explicit one rides through as-is.
     const role = context.role ?? turnRole({ roles: [], actsAs: undefined, unattended: false });
@@ -225,7 +241,7 @@ export const planCodexTurn = async (
     const remote = [...mounted.tools, ...daemon.tools];
     const request: AgentRequest<CodexCredential> = {
         ...context.base,
-        spec: { ...context.base.spec, model, ...opt("steering", context.steering) },
+        spec: { ...reasoning.spec, model, ...opt("steering", context.steering) },
         tools: {
             ...context.base.tools,
             secrets,

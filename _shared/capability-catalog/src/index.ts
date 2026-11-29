@@ -904,6 +904,14 @@ export const CAPABILITY_CATALOG: readonly CapabilityCatalogEntry[] = [
             },
             { key: "apiKey", label: "API key", secret: true, optional: true, hint: "Empty is fine: most self-hosted servers have no auth." },
             { key: "headers", label: "Extra headers (Name: value per line)", optional: true, advanced: true, multiline: true },
+            {
+                key: "reasoning",
+                label: "Reasoning (JSON)",
+                hint: "Use defaults for all models and models for exact IDs. effortMode accepts inherit or omit. thinking accepts inherit, on or off. allowedEfforts is a list. budgetTokens and chatTemplateKwargs apply on OpenCode direct.",
+                optional: true,
+                advanced: true,
+                multiline: true,
+            },
         ],
         hint: "No server yet? The Local model tile runs one inside the sandbox for you.",
         guide: {

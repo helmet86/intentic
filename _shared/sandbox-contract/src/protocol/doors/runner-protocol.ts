@@ -1,3 +1,4 @@
+import { EndpointEffortPolicySchema } from "../../schemas/capabilities.js";
 import { z } from "zod";
 import { NeedsActionSchema } from "../../policy/needs-action.js";
 import { AgentJobsSchema, AgentWatchesSchema } from "../../schemas/agent-background.js";
@@ -186,18 +187,25 @@ export type RunnerCredentialRequest = z.infer<typeof RunnerCredentialRequestSche
 // A refusal uses the same codes as local resolution, so a remote refusal reads like a local one.
 export const RunnerCredentialSchema = z.union([
     z.object({ ok: z.literal(true), kind: z.literal("oauth"), accessToken: z.string(), account: z.string().optional() }),
-    z.object({ ok: z.literal(true), kind: z.literal("parent-translator"), model: z.string(), trial: z.boolean().optional() }),
+    z.object({
+        ok: z.literal(true),
+        kind: z.literal("parent-translator"),
+        model: z.string(),
+        endpointEffort: EndpointEffortPolicySchema.optional(),
+        trial: z.boolean().optional(),
+    }),
     z.object({
         ok: z.literal(true),
         kind: z.literal("endpoint"),
         baseUrl: z.string(),
         authToken: z.string(),
         model: z.string(),
+        endpointEffort: EndpointEffortPolicySchema.optional(),
         trial: z.boolean().optional(),
     }),
     z.object({
         ok: z.literal(false),
-        code: z.enum(["subscription-required", "claude-reauth", "trial-unavailable"]).optional(),
+        code: z.enum(["subscription-required", "claude-reauth", "trial-unavailable", "invalid-model-request"]).optional(),
         message: z.string(),
     }),
 ]);

@@ -19,12 +19,18 @@ export const toRunnerCredential = (resolved: HarnessCredentialsResult, translato
     if (!resolved.ok) {
         return { ok: false, ...opt("code", resolved.code), message: resolved.message };
     }
-    const { oauthToken, endpoint, account, trial } = resolved.credentials;
+    const { oauthToken, endpoint, account, trial, endpointEffort } = resolved.credentials;
     if (endpoint !== undefined) {
         // The translator's gateway on this daemon's loopback carries the translator's bearer as surely as the translator
         // does, and reaches nothing from a runner's machine: either is the route, never the credential.
         if (translatorUrl !== "" && (endpoint.baseUrl === translatorUrl || isTranslatorGatewayUrl(endpoint.baseUrl))) {
-            return { ok: true, kind: "parent-translator", model: endpoint.model, ...opt("trial", trialOf(trial)) };
+            return {
+                ok: true,
+                kind: "parent-translator",
+                model: endpoint.model,
+                ...opt("endpointEffort", endpointEffort),
+                ...opt("trial", trialOf(trial)),
+            };
         }
         return {
             ok: true,
@@ -32,6 +38,7 @@ export const toRunnerCredential = (resolved: HarnessCredentialsResult, translato
             baseUrl: endpoint.baseUrl,
             authToken: endpoint.authToken,
             model: endpoint.model,
+            ...opt("endpointEffort", endpointEffort),
             ...opt("trial", trialOf(trial)),
         };
     }

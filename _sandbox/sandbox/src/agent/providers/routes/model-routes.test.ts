@@ -1,10 +1,11 @@
 import type { AgentLoop, AgentProvider } from "@intentic/sandbox-contract/schemas/agent";
 import { mintedVariants } from "@intentic/sandbox-contract/models/provider-specs";
 import { PROVIDER_VENDOR, TRIAL_ENDPOINT_ID, TRIAL_MODEL_ID } from "@intentic/sandbox-contract/models/agent-catalog";
+import type { EndpointConfig } from "@intentic/sandbox-contract/schemas/capabilities";
 import type { Services } from "../../../composition.js";
 import { services, withTranslator } from "../../../harness/route-services.testing.js";
 import { testConfig } from "../../../env.config.testing.js";
-import { type ModelRoute, resolveRoute, routeReadiness, routeUrl } from "./model-routes.js";
+import { type ModelRoute, reasonedEndpointSpec, resolveRoute, routeReadiness, routeUrl } from "./model-routes.js";
 import { testGatewayBase as gatewayOf } from "../translator-gateway.testing.js";
 
 // Every (provider, loop) pair resolved the way the loop will dial it. Today's Claude Code pairs are pinned to the exact
@@ -31,7 +32,7 @@ const refusal = async (sandbox: Services, provider: AgentProvider, loop: AgentLo
     return result.message;
 };
 
-const withEndpoint = async (sandbox: Services, id: string, config: { baseUrl: string; protocol: "openai" | "anthropic"; apiKey?: string; headers?: string }): Promise<Services> => {
+const withEndpoint = async (sandbox: Services, id: string, config: EndpointConfig): Promise<Services> => {
     await sandbox.capabilities.upsert({ id, kind: "endpoint", config });
     return sandbox;
 };
@@ -196,5 +197,69 @@ describe("readiness, from what is on file alone", () => {
         const sandbox = await withEndpoint(services({ config: testConfig }), "relay", { baseUrl: "https://relay.test", protocol: "anthropic" });
         expect((await routeReadiness(sandbox, "endpoint/relay", "codex")).ready).toBe(false);
         expect(await routeReadiness(sandbox, "endpoint/relay", "opencode")).toEqual({ ready: true });
+    });
+});
+
+test.each(["claude-code", "codex", "opencode"] as const)("an endpoint effort is checked against the resolved model on %s", async (loop) => {
+    const sandbox = await withEndpoint(services({ config: withTranslator, ...endpointCatalog(["test", "alternate"]) }), "lab", {
+        baseUrl: "http://lab.test/v1",
+        protocol: "openai",
+        reasoning: {
+            defaults: { allowedEfforts: ["high"] },
+            models: { alternate: { effortMode: "omit" } },
+        },
+    });
+    const spec = { prompt: "Hello", cwd: "/work" };
+    const route = await routed(sandbox, "endpoint/lab", loop, { model: "retired" });
+    expect(reasonedEndpointSpec(sandbox.logger, route, { ...spec, effort: "27b" })).toEqual({
+        ok: false,
+        code: "invalid-model-request",
+        message: `Effort "27b" is not allowed for "${route.model}". Allowed choices are default, high. Update the chat, model pin or settings that supplied the effort.`,
+    });
+    expect(reasonedEndpointSpec(sandbox.logger, route, { ...spec, effort: "high" })).toEqual({
+        ok: true,
+        spec: { ...spec, effort: "high", endpointEffort: true },
+    });
+    expect(reasonedEndpointSpec(sandbox.logger, route, { ...spec, effort: "" })).toEqual({ ok: true, spec });
+    const omit = await routed(sandbox, "endpoint/lab", loop, { model: "alternate" });
+    expect(reasonedEndpointSpec(sandbox.logger, omit, { ...spec, effort: "27b" })).toEqual({ ok: true, spec });
+});
+
+test("a legacy endpoint drops unknown effort with a warning, while known effort still travels", async () => {
+    const sandbox = await withEndpoint(services({ config: withTranslator, ...endpointCatalog(["qwen"]) }), "lab", {
+        baseUrl: "http://lab.test/v1",
+        protocol: "openai",
+    });
+    const route = await routed(sandbox, "endpoint/lab", "claude-code");
+    const warn = jest.fn();
+    const spec = { prompt: "Hello", cwd: "/work" };
+    expect(reasonedEndpointSpec({ warn }, route, { ...spec, effort: "27b" })).toEqual({ ok: true, spec });
+    expect(warn.mock.calls).toEqual([
+        [{ provider: "endpoint/lab", model: "lab/qwen", effort: "27b" }, "endpoint: ignored an unknown effort without a reasoning profile"],
+    ]);
+    expect(reasonedEndpointSpec({ warn }, route, { ...spec, effort: "low" })).toEqual({ ok: true, spec: { ...spec, effort: "low" } });
+});
+
+test("an OpenCode endpoint override can toggle supported thinking even when effort is omitted", () => {
+    const warn = jest.fn();
+    const spec = { prompt: "Hello", cwd: "/work", effort: "old", thinking: true };
+    const route = {
+        provider: "endpoint/lab",
+        loop: "opencode",
+        wire: "openai-chat",
+        model: "local",
+        endpointEffort: { effortMode: "omit", allowedEfforts: [] },
+        modelRow: { id: "local", label: "Local", efforts: [], endpointReasoning: { effortMode: "omit", thinking: "off" } },
+    } as const;
+    const { modelRow, ...other } = route;
+    const row = { ...modelRow, efforts: [] };
+    const endpointEffort = { ...route.endpointEffort, allowedEfforts: [] };
+    expect(reasonedEndpointSpec({ warn }, { ...other, endpointEffort, modelRow: row }, spec)).toEqual({
+        ok: true,
+        spec: { prompt: "Hello", cwd: "/work", thinking: true },
+    });
+    expect(reasonedEndpointSpec({ warn }, { ...other, endpointEffort, loop: "claude-code" }, spec)).toEqual({
+        ok: true,
+        spec: { prompt: "Hello", cwd: "/work" },
     });
 });

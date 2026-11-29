@@ -20,3 +20,22 @@ test("a short key, the vault's own marker and no key are not hinted at", () => {
     expect(echo(VAULTED)).not.toHaveProperty(`keyHint`);
     expect(echo()).toEqual({ baseUrl: `https://api.anthropic.com`, protocol: `anthropic`, hasSecret: false });
 });
+
+test("editing an endpoint echoes a JSON profile without its key", () => {
+    const reasoning = { defaults: { allowedEfforts: ["low", "high"] }, models: { qwen: { thinking: "off" } } };
+    const echo = endpointHandler.echo(
+        {
+            baseUrl: "https://models.example",
+            protocol: "openai",
+            apiKey: "owner",
+            reasoning,
+        },
+        new Map(),
+    );
+    expect(echo).toEqual({
+        baseUrl: "https://models.example",
+        protocol: "openai",
+        hasSecret: true,
+        reasoning: JSON.stringify(reasoning, null, 2),
+    });
+});

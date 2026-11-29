@@ -236,12 +236,64 @@ export const AcpAgentConfigSchema = z.object({
 // `headers` is a pasted block for non-credential routing metadata (a tenant id); not the secret field, `apiKey` is.
 export const EndpointProtocolSchema = z.enum(["openai", "anthropic"]);
 export type EndpointProtocol = z.infer<typeof EndpointProtocolSchema>;
+const RESERVED_TEMPLATE_KEYS = new Set([
+    "model",
+    "messages",
+    "tools",
+    "tool_choice",
+    "parallel_tool_calls",
+    "stream",
+    "stream_options",
+    "response_format",
+    "max_tokens",
+    "max_completion_tokens",
+    "reasoning_effort",
+    "__proto__",
+    "constructor",
+    "prototype",
+]);
+
+const EndpointReasoningOptionsSchema = z.strictObject({
+    effortMode: z.enum(["inherit", "omit"]).optional(),
+    allowedEfforts: z
+        .array(
+            z
+                .string()
+                .trim()
+                .min(1)
+                .refine((value) => value.toLowerCase() !== "default" && !value.startsWith("intentic:thinking:")),
+        )
+        .optional(),
+    thinking: z.enum(["inherit", "on", "off"]).optional(),
+    budgetTokens: z.int().positive().optional(),
+    chatTemplateKwargs: z
+        .record(z.string(), z.json())
+        .refine(
+            (kwargs) => Object.keys(kwargs).every((key) => !RESERVED_TEMPLATE_KEYS.has(key)),
+            "Chat template arguments cannot use reserved request fields",
+        )
+        .optional(),
+});
+
+export const EndpointReasoningProfileSchema = z.strictObject({
+    defaults: EndpointReasoningOptionsSchema.optional(),
+    models: z.record(z.string().min(1), EndpointReasoningOptionsSchema).optional(),
+});
+export type EndpointReasoningProfile = z.infer<typeof EndpointReasoningProfileSchema>;
+
+export const EndpointEffortPolicySchema = z.object({
+    effortMode: z.enum(["inherit", "omit"]),
+    allowedEfforts: z.array(z.string()),
+});
+export type EndpointEffortPolicy = z.infer<typeof EndpointEffortPolicySchema>;
+
 export const EndpointConfigSchema = z.object({
     // Taken verbatim, version segment included: guessing the suffix a server wants is how a working URL 404s.
     baseUrl: z.url(),
     protocol: EndpointProtocolSchema.default("openai"),
     apiKey: z.string().optional(),
     headers: z.string().optional(),
+    reasoning: EndpointReasoningProfileSchema.optional(),
 });
 // A model the sandbox runs itself, the managed counterpart of `endpoint`: the daemon downloads the weights, serves them
 // on a loopback llama-server, and registers an `endpoint/<id>` provider like a user-added one. `model` is a Hugging

@@ -1,12 +1,20 @@
 import { createHash } from "node:crypto";
 import type { AgentProvider } from "@intentic/sandbox-contract/schemas/agent";
-import { endpointIdOf, endpointProvider, PROVIDER_VENDOR, providerLabel, TRIAL_ENDPOINT_ID } from "@intentic/sandbox-contract/models/agent-catalog";
+import {
+    endpointIdOf,
+    endpointProvider,
+    endpointReasoningFor,
+    PROVIDER_VENDOR,
+    providerLabel,
+    TRIAL_ENDPOINT_ID,
+} from "@intentic/sandbox-contract/models/agent-catalog";
+import type { EndpointReasoningProfile } from "@intentic/sandbox-contract/schemas/capabilities";
 import type { Model } from "@intentic/sandbox-contract/schemas/providers/provider-oauth";
 import { NATIVE_PROVIDERS } from "@intentic/sandbox-contract/models/provider-specs";
 import { endpointConfigOf, mintsEndpointProvider } from "../../../endpoints/local-model.js";
 import { opt } from "../../../opt.js";
 import { type ModelRoute, resolveRoute, type RouteDeps, routeSlug, routeUrl, type RouteWire } from "../../../agent/providers/routes/model-routes.js";
-import type { OpenCodeConfig } from "../opencode-config.js";
+import { type OpenCodeConfig, thinkingVariantId } from "../opencode-config.js";
 
 // The providers OpenCode hosts from a route (agent/providers/routes/model-routes.ts): every route the loop could take
 // now, one OpenCode provider entry each, written into the shared server's config at spawn beside xAI and Google. A
@@ -37,6 +45,7 @@ export interface OpenCodeRouteModel {
     readonly id: string;
     readonly efforts?: readonly string[];
     readonly contextWindow?: number;
+    readonly reasoning?: NonNullable<ReturnType<typeof endpointReasoningFor>>;
 }
 
 // Every hosted provider's id starts so, which is how the service tells a hosted acquisition from xAI's or Google's.
@@ -89,10 +98,41 @@ const variantsOf = (wire: RouteWire, efforts: readonly string[] | undefined): Mo
 // What a model is declared as. OpenCode has no catalog row for any of these, so a capability left out reads as absent:
 // tools said outright, and pictures only where every model on the route takes them (a ChatGPT plan's), since a picture
 // declared for a model that refuses one fails the turn while one left out is only named in the prompt.
+// These are llama.cpp Chat Completions fields, passed as model/variant body parameters by OpenCode's compatible SDK.
+const reasoningBody = (reasoning: OpenCodeRouteModel["reasoning"], thinking?: boolean): ModelConfig["body"] => {
+    if (reasoning === undefined) {
+        return undefined;
+    }
+    const kwargs = reasoning.chatTemplateKwargs;
+    const enabled = thinking ?? (reasoning.thinking === "inherit" ? undefined : reasoning.thinking === "on");
+    const body = {
+        ...opt("reasoning_budget_tokens", reasoning.budgetTokens),
+        ...opt("chat_template_kwargs", kwargs === undefined && enabled === undefined ? undefined : { ...kwargs, ...opt("enable_thinking", enabled) }),
+    };
+    return Object.keys(body).length === 0 ? undefined : body;
+};
+
+const modelVariants = (wire: RouteWire, model: OpenCodeRouteModel): ModelConfig["variants"] => {
+    const tiers = variantsOf(wire, model.efforts);
+    if (wire !== "openai-chat" || model.reasoning === undefined || model.reasoning.thinking === "inherit") {
+        return tiers;
+    }
+    return [
+        ...(tiers ?? []),
+        ...[undefined, ...(model.efforts ?? [])].flatMap((effort) =>
+            [true, false].map((thinking) => ({
+                id: thinkingVariantId(effort, thinking),
+                body: { ...reasoningBody(model.reasoning, thinking), ...opt("reasoning_effort", effort) },
+            })),
+        ),
+    ];
+};
+
 const modelConfig = (entry: OpenCodeRouteEntry, model: OpenCodeRouteModel): ModelConfig => ({
     name: model.id,
     capabilities: { tools: true, input: entry.provider === "codex" ? ["text", "image"] : ["text"], output: ["text"] },
-    ...opt("variants", variantsOf(entry.wire, model.efforts)),
+    ...opt("variants", modelVariants(entry.wire, model)),
+    ...opt("body", entry.wire === "openai-chat" ? reasoningBody(model.reasoning) : undefined),
     ...opt("limit", model.contextWindow === undefined ? undefined : { context: model.contextWindow }),
 });
 
@@ -133,7 +173,9 @@ export const routeSignature = (entries: readonly OpenCodeRouteEntry[]): string =
                 entry.path,
                 createHash("sha256").update(entry.token).digest("hex").slice(0, 16),
                 entry.headers ?? {},
-                [...entry.models].sort((a, b) => a.id.localeCompare(b.id)).map((model) => [model.id, [...(model.efforts ?? [])], model.contextWindow ?? 0]),
+                [...entry.models]
+                    .sort((a, b) => a.id.localeCompare(b.id))
+                    .map((model) => [model.id, [...(model.efforts ?? [])], model.contextWindow ?? 0, model.reasoning ?? null]),
             ]),
     );
 
@@ -142,7 +184,7 @@ export const isOpenCodeRoute = (providerID: string, entries: readonly Pick<OpenC
     entries.some((entry) => entry.id === providerID);
 
 // What the route resolver answers for one hosted pair, as the entry the server is told about, with its catalog's rows.
-const entryOf = (route: ModelRoute, models: readonly Model[]): OpenCodeRouteEntry => ({
+const entryOf = (route: ModelRoute, models: readonly Model[], reasoning?: EndpointReasoningProfile): OpenCodeRouteEntry => ({
     id: openCodeRouteId(route.provider, route.account),
     provider: route.provider,
     label: providerLabel(route.provider),
@@ -157,26 +199,30 @@ const entryOf = (route: ModelRoute, models: readonly Model[]): OpenCodeRouteEntr
         id: model.id,
         ...opt("efforts", model.efforts),
         ...opt("contextWindow", model.contextWindow),
+        ...opt("reasoning", route.wire === "openai-chat" ? endpointReasoningFor(reasoning, model.id) : undefined),
     })),
 });
 
 // What enumerating the hosted routes reads: the resolver's stores, and the catalog each route's models come from.
 export type OpenCodeRouteDeps = RouteDeps;
 
-const catalogOf = async (services: OpenCodeRouteDeps, route: ModelRoute): Promise<readonly Model[]> => {
+type HostedCatalog = { readonly models: readonly Model[]; readonly reasoning?: EndpointReasoningProfile };
+const catalogOf = async (services: OpenCodeRouteDeps, route: ModelRoute): Promise<HostedCatalog> => {
     const endpointId = endpointIdOf(route.provider);
     if (endpointId !== undefined) {
         const capability = await services.capabilities.get(endpointId);
         const config = capability === undefined ? undefined : endpointConfigOf(capability);
-        return config === undefined ? [] : (await services.endpointModels.models(endpointId, config)).models;
+        return config === undefined
+            ? { models: [] }
+            : { ...(await services.endpointModels.models(endpointId, config)), ...opt("reasoning", config.reasoning) };
     }
     if (route.provider === "zai") {
         // The estate's own catalog, the one the route validated its model against.
         const accounts = await services.minted.zai.store.credentials();
         const variant = accounts.find((account) => account.id === route.account)?.variant;
-        return variant === undefined ? [] : (await services.minted.zai.catalogOf(variant).models()).models;
+        return variant === undefined ? { models: [] } : services.minted.zai.catalogOf(variant).models();
     }
-    return route.provider === "codex" || route.provider === "kimi" ? (await services.providerCatalogs[route.provider].models()).models : [];
+    return route.provider === "codex" || route.provider === "kimi" ? services.providerCatalogs[route.provider].models() : { models: [] };
 };
 
 // Every (provider, account) OpenCode could host now: the translator's ChatGPT and Kimi pools, each connected Z.ai key,
@@ -200,8 +246,8 @@ export const openCodeRouteEntries = async (services: OpenCodeRouteDeps): Promise
                 if (!resolved.ok) {
                     return [];
                 }
-                const models = await catalogOf(services, resolved.route);
-                return models.length === 0 ? [] : [entryOf(resolved.route, models)];
+                const { models, reasoning } = await catalogOf(services, resolved.route);
+                return models.length === 0 ? [] : [entryOf(resolved.route, models, reasoning)];
             } catch {
                 // allow(silent-catch): a route that can't be read now is a provider the server boots without, not a failed boot
                 return [];

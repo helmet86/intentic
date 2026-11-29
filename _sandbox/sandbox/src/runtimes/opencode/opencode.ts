@@ -69,7 +69,7 @@ export interface OpenCodeService {
     readonly shielded: () => Promise<boolean>;
     // The variant a turn's effort names on one model of the running server, as its config declared it: undefined where
     // the model declares no such tier (or no server runs), since OpenCode refuses a variant a model lacks.
-    readonly variant: (providerID: string, modelID: string, effort: string | undefined) => string | undefined;
+    readonly variant: (providerID: string, modelID: string, effort: string | undefined, thinking?: boolean) => string | undefined;
 }
 
 // Where OpenCode's xAI provider sends its requests unless told otherwise.
@@ -126,8 +126,8 @@ interface BootedProviders {
 }
 const variantFrom =
     (booted: BootedProviders): OpenCodeService["variant"] =>
-    (providerID, modelID, effort) =>
-        variantOf(booted.providers, providerID, modelID, effort);
+    (providerID, modelID, effort, thinking) =>
+        variantOf(booted.providers, providerID, modelID, effort, thinking);
 
 // Every provider the server is configured with. Behind the privacy shield each sends to its gateway, which forwards where
 // it would have gone; `shielded` says whether any does.

@@ -1,8 +1,10 @@
 import { providerTraits } from "@intentic/sandbox-contract/models/providers/provider-traits";
 import type { AgentLoop, AgentProvider } from "@intentic/sandbox-contract/schemas/agent";
-import type { EndpointConfig } from "@intentic/sandbox-contract/schemas/capabilities";
+import type { EndpointConfig, EndpointEffortPolicy } from "@intentic/sandbox-contract/schemas/capabilities";
 import {
     endpointIdOf,
+    endpointReasoningFor,
+    EFFORT_TIERS,
     loopLabel,
     loopsOf,
     PROVIDER_ACCESS,
@@ -20,6 +22,8 @@ import { endpointModelId } from "../../../endpoints/endpoint-translator.js";
 import { endpointConfigOf } from "../../../endpoints/local-model.js";
 import type { TurnAllowance } from "../harness-credentials.js";
 import { fleetCapacityOf, type ServiceabilityDeps } from "../../../usage/serviceability/serviceability.js";
+import type { TurnSpec } from "../agent-request.js";
+import type { EffortLevel } from "@anthropic-ai/claude-agent-sdk";
 import { unnamedPlacement } from "../accounts/placement.js";
 
 // Where a model is reached, apart from which loop drives it. One answer per (provider, account, model, loop): the wire
@@ -58,6 +62,7 @@ export interface ModelRoute {
     // The catalog row behind `model`, where the route read one: its window and reasoning tiers, for a loop that has no
     // catalog of its own for this provider's models (Codex treats an unknown model as a 272k window with no tiers).
     readonly modelRow?: Model;
+    readonly endpointEffort?: EndpointEffortPolicy;
     // The stored account that answered, where the route picked one (a minted key); absent for the translator's pool.
     readonly account?: string;
     // What the turn's usage and rate-limit frames are stamped with, where anything is.
@@ -73,7 +78,7 @@ export interface ModelRoute {
 // A route the loop can't take, in the words the turn is refused with; the same shape a harness refusal has.
 export interface RouteRefusal {
     readonly ok: false;
-    readonly code?: "subscription-required" | "trial-unavailable";
+    readonly code?: "subscription-required" | "trial-unavailable" | "invalid-model-request";
     readonly message: string;
 }
 
@@ -415,7 +420,68 @@ const resolveEndpointRoute = async (services: RouteDeps, provider: AgentProvider
     if ("ok" in reach) {
         return reach;
     }
-    return { ok: true, route: { provider, loop, shield: provider, ...reach, ...opt("modelRow", rowOf(catalog, resolved)) } };
+    return {
+        ok: true,
+        route: {
+            provider,
+            loop,
+            shield: provider,
+            ...reach,
+            ...opt("modelRow", rowOf(catalog, resolved)),
+            ...opt("endpointEffort", endpointEffortFor(config, resolved)),
+        },
+    };
+};
+
+export const endpointEffortFor = (config: EndpointConfig, model: string): EndpointEffortPolicy | undefined => {
+    const profile = endpointReasoningFor(config.reasoning, model);
+    return profile === undefined ? undefined : { effortMode: profile.effortMode, allowedEfforts: profile.allowedEfforts };
+};
+
+// This list must match the SDK's EffortLevel exactly. Missing levels fail when the installed SDK grows.
+const CLAUDE_EFFORTS = { low: true, medium: true, high: true, xhigh: true, max: true } satisfies Record<EffortLevel, true>;
+
+const canSendEffort = (loop: AgentLoop, effort: string): boolean => {
+    if (loop === "claude-code") {
+        return Object.hasOwn(CLAUDE_EFFORTS, effort);
+    }
+    return loop === "opencode" || EFFORT_TIERS.includes(effort) || (loop === "muse" && effort === "none");
+};
+
+type ReasoningRoute = Pick<ModelRoute, "provider" | "model" | "loop" | "endpointEffort"> & Partial<Pick<ModelRoute, "wire" | "modelRow">>;
+type ReasonedSpec = { readonly ok: true; readonly spec: TurnSpec } | RouteRefusal;
+
+export const reasonedEndpointSpec = (logger: Pick<Services["logger"], "warn">, route: ReasoningRoute, spec: TurnSpec): ReasonedSpec => {
+    if (endpointIdOf(route.provider) === undefined) {
+        return { ok: true, spec };
+    }
+    const { effort, thinking, ...base } = spec;
+    const policy = route.endpointEffort;
+    const allowThinking = policy === undefined || (route.loop === "opencode" && route.modelRow?.endpointReasoning?.thinking !== undefined);
+    const withoutEffort = { ...base, ...opt("thinking", allowThinking ? thinking : undefined) };
+    if (effort === undefined || effort === "" || policy?.effortMode === "omit") {
+        return { ok: true, spec: withoutEffort };
+    }
+    if (policy === undefined && !Object.hasOwn(CLAUDE_EFFORTS, effort)) {
+        logger.warn({ provider: route.provider, model: route.model, effort }, "endpoint: ignored an unknown effort without a reasoning profile");
+        return { ok: true, spec: withoutEffort };
+    }
+    if (policy !== undefined && !policy.allowedEfforts.includes(effort)) {
+        const allowed = ["default", ...policy.allowedEfforts].join(", ");
+        return {
+            ok: false,
+            code: "invalid-model-request",
+            message: `Effort "${effort}" is not allowed for "${route.model}". Allowed choices are ${allowed}. Update the chat, model pin or settings that supplied the effort.`,
+        };
+    }
+    if (policy !== undefined && (!canSendEffort(route.loop, effort) || (route.loop === "opencode" && route.wire === "anthropic-messages"))) {
+        return {
+            ok: false,
+            code: "invalid-model-request",
+            message: `${loopLabel(route.provider, route.loop)} cannot send effort "${effort}" for "${route.model}". Choose default, update the pin, or use OpenCode on an OpenAI-compatible endpoint.`,
+        };
+    }
+    return { ok: true, spec: policy === undefined ? spec : { ...withoutEffort, effort, endpointEffort: true } };
 };
 
 // The one resolver: (provider, account, model, loop) to the route that loop takes. Refuses a pair the provider does not

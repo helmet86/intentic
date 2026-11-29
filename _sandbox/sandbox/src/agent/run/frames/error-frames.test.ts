@@ -151,6 +151,8 @@ describe("a rate-limited retry the Claude CLI means to wait out", () => {
 
 test("a runtime outage frame with a chat template cause is a correctable request failure", () => {
     expect(codedFailure({ kind: "error", code: "provider-outage", message: "API Error: 400 Chat template rendering failed" })).toEqual({
-        kind: "error", code: "invalid-model-request", message: "Chat template rendering failed",
+        kind: "error",
+        code: "invalid-model-request",
+        message: "Chat template rendering failed",
     });
 });

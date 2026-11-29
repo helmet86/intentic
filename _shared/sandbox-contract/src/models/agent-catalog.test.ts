@@ -1,3 +1,4 @@
+import { EndpointConfigSchema } from "../schemas/capabilities.js";
 import {
     accessFor,
     capabilitiesOf,
@@ -5,6 +6,7 @@ import {
     effortAllowed,
     endpointIdOf,
     endpointProvider,
+    endpointReasoningFor,
     fastAllowed,
     FREE_PROVIDERS,
     HARNESSES,
@@ -598,4 +600,42 @@ test("an account serves the loop whose door its variant names", () => {
     expect(accountServesLoop("grok", "vendor", {})).toBe(false);
     // Z.ai's variants are estates, not doors: every account serves its one loop.
     expect(accountServesLoop("zai", "native", { variant: "bigmodel" })).toBe(true);
+});
+
+test("endpoint reasoning inherits fields and replaces containers for an exact, case-sensitive model ID", () => {
+    const profile = {
+        defaults: { allowedEfforts: ["low", "high", "low"], thinking: "off" as const, budgetTokens: 512, chatTemplateKwargs: { foo: true } },
+        models: {
+            "Lab/main": { allowedEfforts: [], chatTemplateKwargs: { bar: true } },
+        },
+    };
+    expect(endpointReasoningFor(profile, "Lab/main")).toEqual({
+        effortMode: "inherit",
+        allowedEfforts: [],
+        thinking: "off",
+        budgetTokens: 512,
+        chatTemplateKwargs: { bar: true },
+    });
+    expect(endpointReasoningFor(profile, "lab/main")).toEqual({
+        effortMode: "inherit",
+        allowedEfforts: ["low", "high"],
+        thinking: "off",
+        budgetTokens: 512,
+        chatTemplateKwargs: { foo: true },
+    });
+    expect(endpointReasoningFor(undefined, "lab/main")).toBeUndefined();
+});
+
+test("existing Endpoint configs parse without a profile and reasoning arguments cannot override request fields", () => {
+    const endpoint = { baseUrl: "http://localhost:7000/v1", protocol: "openai" as const };
+    expect(EndpointConfigSchema.parse(endpoint)).toEqual(endpoint);
+    const parse = (defaults: unknown) => EndpointConfigSchema.safeParse({ ...endpoint, reasoning: { defaults } }).success;
+    expect(parse({ effortMode: "omit", budgetTokens: 32, chatTemplateKwargs: { custom: [1, null, true] } })).toBe(true);
+    expect(parse({ budgetTokens: 0 })).toBe(false);
+    expect(parse({ budgetTokens: 1.5 })).toBe(false);
+    expect(parse({ allowedEfforts: ["default"] })).toBe(false);
+    expect(parse({ chatTemplateKwargs: [] })).toBe(false);
+    for (const reserved of ["model", "messages", "tools", "reasoning_effort", "stream"]) {
+        expect(parse({ chatTemplateKwargs: { [reserved]: "replace" } })).toBe(false);
+    }
 });

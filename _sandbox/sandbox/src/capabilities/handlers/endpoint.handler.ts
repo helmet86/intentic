@@ -30,6 +30,7 @@ export const endpointHandler: CapabilityHandler = {
             ...(endpoint.headers !== undefined ? { headers: endpoint.headers } : {}),
             hasSecret: endpoint.apiKey !== undefined && endpoint.apiKey !== "",
             ...opt("keyHint", keyHintOf(endpoint.apiKey)),
+            ...opt("reasoning", endpoint.reasoning === undefined ? undefined : JSON.stringify(endpoint.reasoning, null, 2)),
         };
     },
     // Drops the old name's catalog: left behind, it would be inherited by the next endpoint given that name. The

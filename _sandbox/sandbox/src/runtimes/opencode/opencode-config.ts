@@ -159,8 +159,20 @@ export const xaiProviderConfig = (models: readonly string[], gateway: string | u
 
 // The variant a turn's effort names on one model, as the server was configured: the tier itself where that model
 // declares it, else none, since OpenCode refuses a variant a model lacks as an unroutable model.
-export const variantOf = (providers: ProviderConfigs, providerID: string, modelID: string, effort: string | undefined): string | undefined =>
-    effort === undefined ? undefined : providers[providerID]?.models?.[modelID]?.variants?.find((variant) => variant.id === effort)?.id;
+export const thinkingVariantId = (effort: string | undefined, thinking: boolean): string =>
+    `intentic:thinking:${thinking ? "on" : "off"}:${effort ?? ""}`;
+
+export const variantOf = (
+    providers: ProviderConfigs,
+    providerID: string,
+    modelID: string,
+    effort: string | undefined,
+    thinking?: boolean,
+): string | undefined => {
+    const variants = providers[providerID]?.models?.[modelID]?.variants;
+    const combined = thinking === undefined ? undefined : variants?.find((variant) => variant.id === thinkingVariantId(effort, thinking));
+    return combined?.id ?? variants?.find((variant) => variant.id === effort)?.id;
+};
 
 // The whole inline config: no self-update, no sharing (OpenCode 2 has none yet, and this keeps it off when it does),
 // every permission answered by a rule, the daemon's two agents, both providers, skill discovery roots (since project config

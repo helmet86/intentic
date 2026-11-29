@@ -418,9 +418,10 @@ export type OauthRecoveryOptions = Options & {
 // Effort and thinking are set together since the API only accepts certain combinations; sendableThinking/sendableEffort
 // make the tier explicit even for a max turn with no thinking set.
 const reasoningOptions = (request: HarnessRequest): { effort?: EffortLevel; thinking?: { type: "adaptive" | "disabled" } } => {
-    const thinking = sendableThinking(request.spec.effort, request.spec.thinking);
+    const { effort, thinking: chosen, endpointEffort } = request.spec;
+    const thinking = endpointEffort === true ? chosen : sendableThinking(effort, chosen);
     return {
-        ...opt("effort", sendableEffort(request.spec.effort, request.spec.thinking) as EffortLevel | undefined),
+        ...opt("effort", (endpointEffort === true ? effort : sendableEffort(effort, chosen)) as EffortLevel | undefined),
         ...opt("thinking", thinking === undefined ? undefined : { type: thinking ? ("adaptive" as const) : ("disabled" as const) }),
     };
 };

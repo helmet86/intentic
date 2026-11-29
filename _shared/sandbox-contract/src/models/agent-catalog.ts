@@ -1,3 +1,4 @@
+import type { EndpointEffortPolicy, EndpointReasoningProfile } from "../schemas/capabilities.js";
 import { providerHas, providerTraits } from "./providers/provider-traits.js";
 import { ACP, type AgentCapabilities, CLAUDE_CODE, CODEX, MUSE, OPENCODE, PI } from "./agent-runtimes.js";
 import { type LoopTerms, type NativeProvider, PROVIDER_SPECS, type ProviderAccess, type ProviderLoops, providerSpec } from "./provider-specs.js";
@@ -253,6 +254,22 @@ export const modelsFor = (provider: AgentProvider): CatalogOption[] => {
 // Every reasoning tier a catalog row's `efforts` may name, weakest first. One vocabulary for every provider, so the
 // picker can label and order a ladder it has never seen; a provider spelling a rung its own way translates on the way
 // in, at the adapter that read it.
+/** Defaults overlaid by the exact served ID. Lists and template argument objects replace as a whole. */
+export const endpointReasoningFor = (profile: EndpointReasoningProfile | undefined, modelId: string) => {
+    if (profile === undefined) {
+        return undefined;
+    }
+    const override = profile.models !== undefined && Object.hasOwn(profile.models, modelId) ? profile.models[modelId] : undefined;
+    const options = { ...profile.defaults, ...override };
+    return {
+        effortMode: options.effortMode ?? "inherit",
+        allowedEfforts: [...new Set(options.allowedEfforts ?? [])],
+        thinking: options.thinking ?? "inherit",
+        budgetTokens: options.budgetTokens,
+        chatTemplateKwargs: options.chatTemplateKwargs,
+    } satisfies EndpointEffortPolicy & Record<string, unknown>;
+};
+
 export const EFFORT_TIERS: readonly string[] = ["minimal", "low", "medium", "high", "xhigh", "max", "ultra"];
 
 // Filters exactly one pair: Claude's `max` with thinking explicitly false, the one combination Anthropic's API refuses

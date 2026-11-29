@@ -1,6 +1,7 @@
 import { mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { cachedAsync } from "@intentic/base/held";
+import { endpointReasoningFor } from "@intentic/sandbox-contract/models/agent-catalog";
 import { compareUnrankedModelIds } from "@intentic/sandbox-contract/models/model-order";
 import { type EndpointConfig, LOCAL_MODELS } from "@intentic/sandbox-contract/schemas/capabilities";
 import { type HelperOnly, type Model, ModelSchema } from "@intentic/sandbox-contract/schemas/providers/provider-oauth";
@@ -249,7 +250,27 @@ export const createEndpointCatalog = (
                 }
                 return { value: ordered(await persisted(id).read()), discovered: false };
             });
-            return read.value;
+            if (config.reasoning === undefined) {
+                return read.value;
+            }
+            return {
+                ...read.value,
+                // Apply the current declared controls on every read, including TTL hits and offline discovery.
+                models: read.value.models.map((model) => {
+                    const profile = endpointReasoningFor(config.reasoning, model.id);
+                    if (profile === undefined) {
+                        return model;
+                    }
+                    return {
+                        ...model,
+                        efforts: profile.effortMode === "omit" ? [] : profile.allowedEfforts,
+                        endpointReasoning: {
+                            effortMode: profile.effortMode,
+                            ...opt("thinking", config.protocol === "openai" && profile.thinking !== "inherit" ? profile.thinking : undefined),
+                        },
+                    };
+                }),
+            };
         },
         forget: async (id) => {
             cache.drop(id);

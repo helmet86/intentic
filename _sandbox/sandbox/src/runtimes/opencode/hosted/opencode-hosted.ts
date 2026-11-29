@@ -15,7 +15,7 @@ import {
 import type { AgentRequest, OpenCodeCredential } from "../../../agent/providers/agent-request.js";
 import { withAttachments } from "../../../sessions/vocabulary/attachment-note.js";
 import { engineMissing, enginesReady } from "../../../agent/providers/provider-module.js";
-import { resolveRoute, type RouteDeps, routeReadiness } from "../../../agent/providers/routes/model-routes.js";
+import { reasonedEndpointSpec, resolveRoute, type RouteDeps, routeReadiness } from "../../../agent/providers/routes/model-routes.js";
 import { releasingMounts } from "../../../agent/tools/turn-mounts.js";
 import type { Services } from "../../../composition.js";
 import { opt } from "../../../opt.js";
@@ -29,7 +29,7 @@ import { openCodeRouteId } from "./opencode-routes.js";
 // since OpenCode asks the daemon over its own permission channel.
 
 // What a hosted turn is planned from: the route's stores, the shared server whose providers it checks, and the loop.
-export type OpenCodeHostedDeps = DoorToolsDeps & RouteDeps & Pick<Services, "grokAgent" | "openCode" | "privacyShield">;
+export type OpenCodeHostedDeps = DoorToolsDeps & RouteDeps & Pick<Services, "grokAgent" | "logger" | "openCode" | "privacyShield">;
 
 export const planOpenCodeRouteTurn = async (
     services: OpenCodeHostedDeps,
@@ -42,13 +42,17 @@ export const planOpenCodeRouteTurn = async (
         return resolved;
     }
     const { route } = resolved;
+    const reasoning = reasonedEndpointSpec(services.logger, route, { ...context.base.spec, ...opt("thinking", input.thinking) });
+    if (!reasoning.ok) {
+        return reasoning;
+    }
     // The shared server fixes its providers' base URLs at spawn, so a shield turned on since may not be in front yet.
     const refused = await sharedServerRefusal(services.privacyShield, services.openCode.shielded, route.shield, input.conversationId);
     if (refused !== undefined) {
         return privacyTurnRefusal(refused);
     }
     const credential: OpenCodeCredential = { kind: "opencode-route", providerID: openCodeRouteId(route.provider, route.account) };
-    const spec = { ...context.base.spec, model: route.model };
+    const spec = { ...reasoning.spec, model: route.model };
     // A sealed request reads nothing past its prompt, so nothing is mounted for it.
     if (context.base.policy.sealed === true) {
         return armPlan(services.grokAgent, { ...context.base, spec, credential }, route.attribution);
