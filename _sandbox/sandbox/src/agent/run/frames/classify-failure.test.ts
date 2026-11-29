@@ -1098,3 +1098,16 @@ test("a genuine model_not_found from a routed probe still benches the exact mode
     expect(plan.frame.code).toBe("model-unavailable");
     expect(plan.writes).toEqual([{ kind: "model-refusal", provider: "endpoint/test", model: "opus", refusal: { at: NOW, message: frame.message } }]);
 });
+
+test.each([
+    ["codex-model-invalid", "The 'gpt-5.5' model is not supported when using Codex with a ChatGPT account."],
+    ["grok-model-invalid", "The model `foo` does not exist"],
+    ["model-unavailable", "Your credit balance is too low"],
+    ["model-unavailable", "API key not valid"],
+    ["safeguard-flagged", "Request blocked by content policy"],
+] as const)("preserves %s when the proxy wraps %s in a 400", async (code, sentence) => {
+    const message = `auth_unavailable: no auth available (last upstream error: 400 ${sentence})`;
+    const frame = { kind: "error" as const, code, message };
+    const plan = await classifyFailure(frame, context({ model: "opus" }), answering());
+    expect(plan.frame.code).toBe(code);
+});

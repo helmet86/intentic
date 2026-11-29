@@ -1,4 +1,4 @@
-import { probeRoutedEndpoint, routedRefusal, routedEndpointOf, transientUpstream } from "../routed-refusal.js";
+import { probeRoutedEndpoint, requestRejection, routedRefusal, routedEndpointOf, transientUpstream } from "../routed-refusal.js";
 
 // Pins the distinction the module exists for: a 5xx to ride out vs. one to never wait for, both arriving from the SDK
 // as `server_error` with no body. Strings below are verbatim from this sandbox's translator.
@@ -149,7 +149,7 @@ test.each([
     ],
     [
         "400 " + JSON.stringify({ error: { message: "Request settings are inconsistent" } }),
-        { kind: "request", message: "Request settings are inconsistent" },
+        { kind: "refusal", message: '400 {"error":{"message":"Request settings are inconsistent"}}' },
     ],
     [
         "400 " + JSON.stringify({ error: { code: "model_not_found", message: "Model retired" } }),
@@ -163,4 +163,17 @@ test.each([
     });
     expect(found).toEqual(expected);
     expect(routedRefusal(body)).toBe(expected.kind === "refusal" ? expected.message : undefined);
+});
+
+test.each([
+    "The 'gpt-5.5' model is not supported when using Codex with a ChatGPT account.",
+    "The model `foo` does not exist",
+    "Your credit balance is too low",
+    "API key not valid",
+    "Request blocked by content policy",
+])("the proxy's upstream 400 does not make %s a request-settings error", (sentence) => {
+    const cause = "400 " + JSON.stringify({ error: { message: sentence } });
+    const body = wrapped(cause);
+    expect(requestRejection(body)).toBeUndefined();
+    expect(routedRefusal(body)).toBe(cause);
 });

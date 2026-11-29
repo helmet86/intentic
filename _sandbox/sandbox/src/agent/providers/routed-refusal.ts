@@ -80,7 +80,7 @@ const BAD_REQUEST_PREFIX = /^(?:(?:api error|unexpected status|status(?: code)?)
 const JSON_STATUS_PREFIX = /^(?:(?:api error|unexpected status)[: ]+)?\d{3}[^{}]*(?=\{)/i;
 
 // Read the cause inside the translator's auth wrapper. A 400 alone is ambiguous (some providers put genuine
-// model/auth errors there), so require the upstream cause or an explicit template/parameter rejection.
+// model/auth errors there), so require an explicit template or parameter rejection in the upstream cause.
 export const requestRejection = (body: string): string | undefined => {
     const envelope = body.trim().replace(JSON_STATUS_PREFIX, "");
     const message = errorMessageOf(envelope) ?? body;
@@ -92,11 +92,7 @@ export const requestRejection = (body: string): string | undefined => {
     if (terminalRefusal || isAuthFailureText(said) || transientUpstream(said) || isUnsentParameterRefusalText(said) || isContextOverflowText(said)) {
         return undefined;
     }
-    if (!REQUEST_REJECTION.test(said) && (upstream === undefined || detail === cause.trim())) {
-        return undefined;
-    }
-    const sentence = said.trim();
-    return sentence === "" || /^bad request$/i.test(sentence) ? undefined : sentence.slice(0, REFUSAL_CHARS);
+    return REQUEST_REJECTION.test(said) ? said.trim().slice(0, REFUSAL_CHARS) : undefined;
 };
 
 type RoutedFailure = { readonly kind: "request" | "refusal"; readonly message: string };
