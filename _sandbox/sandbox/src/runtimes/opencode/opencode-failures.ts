@@ -1,6 +1,13 @@
 import type { AgentEvent } from "@intentic/sandbox-contract/events/agent-events";
 import { isContextOverflowText, isModelRefusalText, isRateLimited, isUnsentParameterRefusalText } from "../../engines/failure-sentences.js";
-import { codedFailure, type FailureRule, modelUnavailableFrame, unsentParameterFrame } from "../../agent/run/frames/error-frames.js";
+import { requestRejection } from "../../agent/providers/routed-refusal.js";
+import {
+    codedFailure,
+    type FailureRule,
+    invalidModelRequestFrame,
+    modelUnavailableFrame,
+    unsentParameterFrame,
+} from "../../agent/run/frames/error-frames.js";
 import { type LimitEvidence, limitCause, throttled } from "../../agent/run/frames/limits/limit-cause.js";
 import { opt } from "../../opt.js";
 import { latestOf, namedReset } from "../../usage/reset-sentences.js";
@@ -110,6 +117,9 @@ const typedFrame = (error: StructuredError, kind: FailureKind, target: FailureTa
  * whatever type it came under (an overflow is an invalid request to most providers), then OpenCode's own type, and the
  * sentence last (codedFailure).
  */
+const requestRejectionOf = (error: StructuredError): string | undefined =>
+    requestRejection(error.response?.body ?? error.message) ?? requestRejection(error.message);
+
 export const executionErrorFrame = (error: StructuredError, target: FailureTarget): ErrorFrame => {
     const plain: ErrorFrame = { kind: "error", message: error.message };
     if (isUnsentParameterRefusalText(error.message)) {
@@ -118,7 +128,10 @@ export const executionErrorFrame = (error: StructuredError, target: FailureTarge
     if (isContextOverflowText(error.message)) {
         return { ...plain, code: "context-overflow" };
     }
-    return typedFrame(error, kindOf(error), target) ?? codedFailure(plain, SENTENCE_RULES);
+    const rejected = requestRejectionOf(error);
+    return rejected === undefined
+        ? (typedFrame(error, kindOf(error), target) ?? codedFailure(plain, SENTENCE_RULES))
+        : invalidModelRequestFrame(rejected);
 };
 
 // How long a rate limit OpenCode means to wait out in-turn is left to it is the one figure every loop shares
@@ -144,6 +157,10 @@ export interface ScheduledRetry {
  * outlasts RATE_LIMIT_PATIENCE_MS, as the throttle it is; an outage once OUTAGE_ATTEMPTS have failed.
  */
 export const retryHandover = (retry: ScheduledRetry, capRemainingMs: number, now = Date.now()): ErrorFrame | undefined => {
+    const rejected = requestRejectionOf(retry.error);
+    if (rejected !== undefined) {
+        return invalidModelRequestFrame(rejected);
+    }
     const kind = kindOf(retry.error) ?? (isRateLimited(retry.error.message) ? "rate-limit" : "outage");
     const wait = retry.at - now;
     const pastCap = wait >= capRemainingMs;

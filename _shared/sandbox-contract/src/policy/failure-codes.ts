@@ -34,6 +34,7 @@ export type FailureKind =
     | "cutShort"
     // The harness read the message as a slash command it does not have; the model never saw it.
     | "command"
+    | "request"
     // The runtime warned about a turn it went on with: a note, not an ending.
     | "advisory";
 
@@ -93,6 +94,7 @@ export const FAILURE_CODES = {
     "trial-model-unavailable": { kind: "model", course: "door", anotherModelClears: true },
     "trial-exhausted": { kind: "limit", course: "door", anotherModelClears: true },
     "unknown-command": { kind: "command", course: "door" },
+    "invalid-model-request": { kind: "request", course: "bare" },
     "grok-model-invalid": { kind: "model", course: "bare" },
     "codex-model-invalid": { kind: "model", course: "bare" },
     "model-unavailable": { kind: "model", course: "door", anotherModelClears: true },

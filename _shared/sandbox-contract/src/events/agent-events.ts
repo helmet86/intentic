@@ -58,6 +58,7 @@ export const AgentErrorCodeSchema = z.enum([
     "trial-exhausted",
     // The harness read the message as a slash command it doesn't have; the model never saw it.
     "unknown-command",
+    "invalid-model-request",
     "grok-model-invalid",
     "codex-model-invalid",
     // The model is real and listed, but this plan's subscription does not have access to it.

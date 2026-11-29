@@ -12,6 +12,8 @@ import { OUTAGE_MAX_ATTEMPTS, type OutageState } from "../../providers/provider-
 import type { VerificationStanding } from "../../verification/agent-verification.js";
 import type { RefreshOptions } from "../../../usage/headroom.js";
 import type { StoredModelRefusal } from "../../../usage/model-refusals.js";
+import { invalidModelRequestFrame } from "./error-frames.js";
+import { requestRejection } from "../../providers/routed-refusal.js";
 import { opt } from "../../../opt.js";
 import { remintEarned, type RoutedTurn } from "../../../seams/turn-starter.js";
 import type { HeldTurn } from "../turn/holds/held-turn.js";
@@ -40,6 +42,7 @@ const HANDLED_FAILURE_CODES: ReadonlySet<string> = new Set([
     "account-not-entitled",
     // Filed against the model (model-refusals.json); happens once, since the picker stops offering it after.
     "model-unavailable",
+    "invalid-model-request",
     // The provider's classifier, not this sandbox: held for a person with the vendor's own words.
     "safeguard-flagged",
 ]);
@@ -574,7 +577,8 @@ export const remintFor = (input: RoutedTurn, account: string | undefined, reques
 
 export const classifyFailure = async (event: ErrorFrame, context: FailureContext, queries: FailureQueries): Promise<FailurePlan> => {
     // A caller that counts outages re-codes first (stream-agent.ts); doing it again here is a no-op, and it covers every other.
-    const recoded = throttleAsOutage(event, context, queries.gatewayRefused);
+    const request = event.own === true ? undefined : requestRejection(event.message);
+    const recoded = request === undefined ? throttleAsOutage(event, context, queries.gatewayRefused) : invalidModelRequestFrame(request);
     const asked = await namedVerification(recoded, context, queries);
     // A spent allowance's reopening, asked once: the refusal it files and the hold it books must not disagree.
     const reopening = asked.code === "rate_limit" ? await reopeningOf(asked, context, queries) : undefined;

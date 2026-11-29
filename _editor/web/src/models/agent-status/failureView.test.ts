@@ -145,7 +145,9 @@ describe(`a coded row written before authorship was kept`, () => {
     // A warning the runtime went on past is the one code whose words are its line, whoever wrote them.
     it(`leads with its kind's line and keeps its sentence as the details, for every code the wire names but a warning`, () => {
         const unrecognized = `The agent stopped on an error this app does not recognize.`;
-        const read = AgentErrorCodeSchema.options.filter((code) => code !== `codex-advisory`).map((code) => failureView({ message: SAID, error: code }));
+        const read = AgentErrorCodeSchema.options
+            .filter((code) => code !== `codex-advisory` && code !== `invalid-model-request`)
+            .map((code) => failureView({ message: SAID, error: code }));
         expect(read.filter((view) => view.line === unrecognized || view.line === SAID)).toEqual([]);
         expect(read.filter((view) => view.said !== undefined && view.said !== SAID)).toEqual([]);
     });
@@ -155,4 +157,9 @@ describe(`a coded row written before authorship was kept`, () => {
         expect(failureView({ message: SAID, error: `privacy-unshielded` }).line).toBe(`The privacy shield held this turn back before anything was sent.`);
         expect(failureView({ message: SAID, error: `privacy-instructions` }).line).toBe(`The privacy shield held this turn back before anything was sent.`);
     });
+});
+
+test("a provider's correctable request error shows the upstream cause on the notice", () => {
+    const message = `Unexpected reasoning effort 27b`;
+    expect(failureView({ message, error: `invalid-model-request` })).toEqual({ line: message, ends: true });
 });

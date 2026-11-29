@@ -14,6 +14,8 @@ import {
     type FailureWrite,
     outageFrame,
 } from "./classify-failure.js";
+import { routedRefusal } from "../../providers/routed-refusal.js";
+import { modelUnavailableFrame } from "./error-frames.js";
 import { throttleAsOutage } from "./limits/limit-cause.js";
 import { FAR_RERUN_MS } from "../../subagents/child-records.js";
 import type { HeldReason } from "../turn/holds/held-turn.js";
@@ -1077,4 +1079,22 @@ describe("a failure, by its code's course", () => {
             ["stopLadder", "c-1"],
         ]);
     });
+});
+
+test("a stale model-unavailable classification cannot bench a model for a template error", async () => {
+    const raw = JSON.stringify({ error: { message: "auth_unavailable (last upstream error: 400 Unexpected reasoning effort 27b)" } });
+    const plan = await classifyFailure({ kind: "error", code: "model-unavailable", message: raw }, context({ model: "opus" }), answering());
+    expect(plan.frame).toEqual({ kind: "error", code: "invalid-model-request", message: "Unexpected reasoning effort 27b" });
+    expect(plan.writes).toEqual([]);
+    expect(plan.held).toBeUndefined();
+});
+
+test("a genuine model_not_found from a routed probe still benches the exact model", async () => {
+    const cause = JSON.stringify({ error: { message: "auth_unavailable (last upstream error: model_not_found: Model retired)" } });
+    const refusal = routedRefusal(cause);
+    expect(refusal).toBe("Model retired");
+    const frame = modelUnavailableFrame("opus", refusal!);
+    const plan = await classifyFailure(frame, context({ provider: "endpoint/test", model: "opus" }), answering());
+    expect(plan.frame.code).toBe("model-unavailable");
+    expect(plan.writes).toEqual([{ kind: "model-refusal", provider: "endpoint/test", model: "opus", refusal: { at: NOW, message: frame.message } }]);
 });

@@ -32,6 +32,7 @@ const KIND_LINES = {
     held: () => t(`chat.failure.held`),
     cutShort: () => t(`chat.failure.cutShort`),
     command: () => t(`chat.failure.command`),
+    request: () => t(`chat.failure.request`),
 } as const satisfies Record<Exclude<FailureKind, `advisory`>, () => string>;
 
 // The sandbox's own sentences this build says in the reader's language rather than the sandbox's English: a memory hold
@@ -68,7 +69,7 @@ export const failureView = ({ message, error, own }: FailureSaid): FailureView =
     if (own === true) {
         return { ...ownLine(message, kind), ends };
     }
-    if (kind === `advisory`) {
+    if (kind === `advisory` || kind === `request`) {
         return { ...(spoken(message) ?? { line: message }), ends };
     }
     if (kind !== undefined) {

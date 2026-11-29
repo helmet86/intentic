@@ -14,7 +14,18 @@ import { agentSessionName, browserSessionName } from "@intentic/sandbox-contract
 import { browserServerOfTool } from "../../../browser/sessions/browser-sessions.js";
 import { localCommandText, unknownCommandName } from "../../providers/agent-commands.js";
 import type { SteeringQueue } from "../../checkpoints/agent-steering.js";
-import { apiErrorMessage, contextOverflowFrame, errorFrame, keyMissingFrame, modelUnavailableFrame, retryLimitFrame, retryStormFrame, safeguardFrame, trialRetryFrame } from "../frames/error-frames.js";
+import {
+    apiErrorMessage,
+    contextOverflowFrame,
+    errorFrame,
+    invalidModelRequestFrame,
+    keyMissingFrame,
+    modelUnavailableFrame,
+    retryLimitFrame,
+    retryStormFrame,
+    safeguardFrame,
+    trialRetryFrame,
+} from "../frames/error-frames.js";
 import { isSafeguardRefusal, RefusalFork } from "../refusal-fork.js";
 import { InformationalLines } from "../informational.js";
 import { probeRoutedEndpoint, type RoutedEndpoint } from "../../providers/routed-refusal.js";
@@ -789,7 +800,7 @@ class TurnFold {
             this.routedProbed = true;
             const refusal = await probeRoutedEndpoint(routed);
             if (refusal !== undefined) {
-                return modelUnavailableFrame(routed.model, refusal);
+                return refusal.kind === "request" ? invalidModelRequestFrame(refusal.message) : modelUnavailableFrame(routed.model, refusal.message);
             }
         }
         return attempt >= MAX_IN_TURN_RETRIES ? retryStormFrame(attempt, status, rateLimited) : undefined;

@@ -164,3 +164,15 @@ test("a compaction is filed as every loop's is, and a delta is no session notice
     expect(sessionNotice(compacted("manual"))).toEqual({ kind: "compact", trigger: "manual" });
     expect(sessionNotice({ id: "evt_2", created: 2, type: "session.text.delta", data: { sessionID: "s1", assistantMessageID: "m1", ordinal: 0, delta: "hi" } })).toBeUndefined();
 });
+
+test("OpenCode's provider body surfaces a template rejection before a retry or a model refusal", () => {
+    const error = {
+        type: "provider.internal",
+        status: 503,
+        message: "Bad gateway",
+        response: { body: JSON.stringify({ error: { message: "Jinja error while rendering the chat template" } }) },
+    };
+    const frame = { kind: "error", code: "invalid-model-request", message: "Jinja error while rendering the chat template" } as const;
+    expect(executionErrorFrame(error, { provider: "intentic-route-endpoint/test", model: "local" })).toEqual(frame);
+    expect(retryHandover({ error, at: 10_000, attempt: 1 }, 120_000, 0)).toEqual(frame);
+});

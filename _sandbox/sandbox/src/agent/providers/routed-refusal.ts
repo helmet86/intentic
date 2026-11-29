@@ -1,5 +1,6 @@
 import type { HarnessCredential } from "./agent-request.js";
 import { parseJsonOr } from "@intentic/base/json";
+import { isAuthFailureText, isContextOverflowText, isUnsentParameterRefusalText } from "../../engines/failure-sentences.js";
 
 // Distinguishes an auth refusal (a subscription that excludes the model, which the proxy then answers instantly and
 // forever) from a real outage; the harness sees both as a bare 5xx and retries either way. Reads the response body as
@@ -13,6 +14,7 @@ const TERMINAL_REFUSALS = [
     // The upstream's own refusal, seen on the first call before the proxy files the credential away.
     "authentication_error",
     "authentication_failed",
+    "invalid_api_key",
     // The plan doesn't include this model, in the vendors' own wording.
     "does not have access",
     "not have access to",
@@ -25,6 +27,9 @@ const TERMINAL_REFUSALS = [
 // The sentence to show the user, or undefined if a retry might still outlast this. Reads the body as text, not a fixed
 // shape, since the wrapping around the vendor's sentence changes across releases.
 export const routedRefusal = (body: string): string | undefined => {
+    if (requestRejection(body) !== undefined) {
+        return undefined;
+    }
     const haystack = body.toLowerCase();
     if (!TERMINAL_REFUSALS.some((marker) => haystack.includes(marker))) {
         return undefined;
@@ -52,18 +57,49 @@ const REFUSAL_CHARS = 400;
 
 // The cause the proxy names after 'last upstream error', minus its own error code and closing paren. Undefined when
 // the text names no upstream cause, which is the envelope standing alone.
-const upstreamCause = (text: string): string | undefined => /last upstream error:\s*(?:[a-z_]+:\s*)?(.+?)\)?\s*$/is.exec(text)?.[1];
+const upstreamCause = (text: string): string | undefined =>
+    /last upstream error:\s*(?:[a-z_]+:\s*)?(.+?)\)?(?:,\s*url:\s*\S+)?\s*$/is.exec(text)?.[1];
 
 // Extracts the vendor's own sentence from the proxy's error envelope: the tail after 'last upstream error' when
 // present, else the whole message. Undefined when there's no JSON to read.
+const errorMessageOf = (body: string): string | undefined => {
+    const parsed = parseJsonOr(body, undefined) as { error?: { message?: unknown } | string; message?: unknown } | null | undefined;
+    const error = parsed?.error;
+    const message = typeof error === "string" ? error : (error?.message ?? parsed?.message);
+    return typeof message === "string" ? message : undefined;
+};
+
 const upstreamSentence = (body: string): string | undefined => {
-    const parsed = parseJsonOr(body, undefined) as { error?: { message?: unknown }; message?: unknown } | null | undefined;
-    const message = parsed?.error?.message ?? parsed?.message;
-    if (typeof message !== "string") {
+    const message = errorMessageOf(body);
+    return message === undefined ? undefined : (upstreamCause(message) ?? message).trim().slice(0, REFUSAL_CHARS);
+};
+
+const REQUEST_REJECTION =
+    /unexpected reasoning effort|\bjinja(?:\b|_)|\b(?:chat[ _-])?template (?:render(?:ing)?|parse|syntax|evaluation) (?:error|failed)|(?:error|failed) (?:while |to )?render(?:ing)? (?:the )?(?:chat )?template|\b(?:unknown|unsupported|invalid|unexpected) (?:request )?parameter\b/i;
+const BAD_REQUEST_PREFIX = /^(?:(?:api error|unexpected status|status(?: code)?)[ :]+)*(?:http )?400(?: bad request)?[,:\s]+(?:body:\s*)?/i;
+const JSON_STATUS_PREFIX = /^(?:(?:api error|unexpected status)[: ]+)?\d{3}[^{}]*(?=\{)/i;
+
+// Read the cause inside the translator's auth wrapper. A 400 alone is ambiguous (some providers put genuine
+// model/auth errors there), so require the upstream cause or an explicit template/parameter rejection.
+export const requestRejection = (body: string): string | undefined => {
+    const envelope = body.trim().replace(JSON_STATUS_PREFIX, "");
+    const message = errorMessageOf(envelope) ?? body;
+    const upstream = upstreamCause(message);
+    const cause = upstream ?? message;
+    const detail = cause.trim().replace(BAD_REQUEST_PREFIX, "");
+    const said = errorMessageOf(detail) ?? detail;
+    const terminalRefusal = TERMINAL_REFUSALS.some((marker) => detail.toLowerCase().includes(marker));
+    if (terminalRefusal || isAuthFailureText(said) || transientUpstream(said) || isUnsentParameterRefusalText(said) || isContextOverflowText(said)) {
         return undefined;
     }
-    return (upstreamCause(message) ?? message).trim().slice(0, REFUSAL_CHARS);
+    if (!REQUEST_REJECTION.test(said) && (upstream === undefined || detail === cause.trim())) {
+        return undefined;
+    }
+    const sentence = said.trim();
+    return sentence === "" || /^bad request$/i.test(sentence) ? undefined : sentence.slice(0, REFUSAL_CHARS);
 };
+
+type RoutedFailure = { readonly kind: "request" | "refusal"; readonly message: string };
 
 export interface RoutedEndpoint {
     readonly baseUrl: string;
@@ -83,7 +119,7 @@ export const routedEndpointOf = (credential: HarnessCredential, model: string | 
 export const probeRoutedEndpoint = async (
     endpoint: RoutedEndpoint,
     options: { readonly fetchFn?: typeof fetch; readonly signal?: AbortSignal; readonly timeoutMs?: number } = {},
-): Promise<string | undefined> => {
+): Promise<RoutedFailure | undefined> => {
     const fetchFn = options.fetchFn ?? fetch;
     // Short: the instant refusal this hunts for arrives in milliseconds; anything slower isn't it.
     const timeout = AbortSignal.timeout(options.timeoutMs ?? 10_000);
@@ -103,7 +139,13 @@ export const probeRoutedEndpoint = async (
         if (response.ok) {
             return undefined;
         }
-        return routedRefusal(await response.text());
+        const body = await response.text();
+        const request = requestRejection(body);
+        if (request !== undefined) {
+            return { kind: "request", message: request };
+        }
+        const refusal = routedRefusal(body);
+        return refusal === undefined ? undefined : { kind: "refusal", message: refusal };
     } catch {
         return undefined;
     }

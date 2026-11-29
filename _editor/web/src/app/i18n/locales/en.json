@@ -541,6 +541,7 @@
             "minutes": "{minutes}m",
             "watchingConditions": "Watching {count} condition | Watching {count} conditions",
             "unknownCommand": "Unknown command",
+            "invalidModelRequest": "Invalid model request",
             "warned": "Warning",
             "yourDeletion": "Your deletion",
             "movedTo": "Moved to {account}"
@@ -3761,6 +3762,7 @@
             "workspaceRepairedLayers": "Workspace copy rebuilt; {count} dependency layer set aside, reinstall if needed. | Workspace copy rebuilt; {count} dependency layers set aside, reinstall if needed."
         },
         "failure": {
+            "request": "The model rejected this request. Check its reasoning and template settings.",
             "access": "The provider refused this account: its plan or organization does not allow it.",
             "signedOut": "The provider no longer accepts this account's sign-in.",
             "outage": "The provider failed to answer.",

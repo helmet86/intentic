@@ -15,6 +15,7 @@ import {
     versionFloorOf,
     withoutStderrTail,
 } from "../../../engines/failure-sentences.js";
+import { requestRejection } from "../../providers/routed-refusal.js";
 import { opt } from "../../../opt.js";
 import type { RefusalPoint } from "../refusal-fork.js";
 import { limitCause, limitFrame, throttled } from "./limits/limit-cause.js";
@@ -157,6 +158,8 @@ export const retryStormFrame = (attempts: number, status: number | undefined, th
 // reset (2026-10-17): the allowance's wording is read first, and it goes out as the spent allowance it is.
 // A key the vendor refuses outright (isDeadKeyText) is still a way on through another model, so it keeps the code, but it
 // is said as the key it is: "until the plan covers it" sent a reader whose key had been deleted looking at their plan.
+export const invalidModelRequestFrame = (message: string): ErrorEvent => ({ kind: "error", code: "invalid-model-request", message });
+
 export const modelUnavailableFrame = (model: string, refusal: string): ErrorEvent => {
     if (mentionsSpentAllowance(refusal)) {
         return { kind: "error", code: "rate_limit", message: refusal };
@@ -243,6 +246,10 @@ export const errorFrame = async (message: SDKAssistantMessage, allowance: TurnAl
     if (trial) {
         return trialFrame(message);
     }
+    const request = requestRejection(apiErrorMessage(message));
+    if (request !== undefined) {
+        return invalidModelRequestFrame(request);
+    }
     // A spent allowance or a throttle, by the evidence; the only path that can read the translator's own reset.
     if (message.error === "rate_limit") {
         return rateLimitedFrame(explainedBy(message), allowance);
@@ -316,10 +323,17 @@ const SHARED_RULES: readonly FailureRule[] = [[isContextOverflowText, "context-o
  * has been exhausted. … stderr: INFO run_acp_server…", 2026-10-28).
  */
 export const codedFailure = (frame: ErrorEvent, rules: readonly FailureRule[] = []): ErrorEvent => {
-    if (frame.code !== undefined || frame.own === true) {
+    if (frame.own === true) {
         return frame;
     }
     const said = withoutStderrTail(frame.message);
+    const request = requestRejection(said);
+    if (request !== undefined) {
+        return invalidModelRequestFrame(request);
+    }
+    if (frame.code !== undefined) {
+        return frame;
+    }
     if (isUnsentParameterRefusalText(said)) {
         return unsentParameterFrame(sentenceOf(said, frame.message));
     }

@@ -35,6 +35,7 @@ const kindWords = () =>
         held: t(`agents.agentStatus.held`),
         cutShort: t(`agents.agentStatus.cutShort`),
         command: t(`agents.agentStatus.unknownCommand`),
+        request: t(`agents.agentStatus.invalidModelRequest`),
         advisory: t(`agents.agentStatus.warned`),
     }) as const satisfies Record<FailureKind, string>;
 export const failureWord = (kind: FailureKind): string => kindWords()[kind];

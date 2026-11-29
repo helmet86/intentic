@@ -114,7 +114,10 @@ test("the probe asks the endpoint the smallest question there is, and reports wh
             }) as unknown as typeof fetch,
         },
     );
-    expect(refusal).toContain("does not have access");
+    expect(refusal).toEqual({
+        kind: "refusal",
+        message: "Your current subscription does not have access to kimi-for-coding-highspeed. Upgrade to higher-tier Kimi Code plans.",
+    });
     expect(asked?.url).toBe("http://127.0.0.1:8789/v1/messages");
     expect(asked?.body).toMatchObject({ model: "kimi-k2.7-code-highspeed", max_tokens: 1 });
 });
@@ -135,4 +138,29 @@ test("a probe that cannot reach the endpoint changes nothing", async () => {
         },
     );
     expect(refusal).toBeUndefined();
+});
+
+const wrapped = (cause: string) => JSON.stringify({ error: { message: `auth_unavailable: no auth available (last upstream error: ${cause})` } });
+
+test.each([
+    [
+        "400 " + JSON.stringify({ error: { message: "Unexpected reasoning effort 27b" } }),
+        { kind: "request", message: "Unexpected reasoning effort 27b" },
+    ],
+    [
+        "400 " + JSON.stringify({ error: { message: "Request settings are inconsistent" } }),
+        { kind: "request", message: "Request settings are inconsistent" },
+    ],
+    [
+        "400 " + JSON.stringify({ error: { code: "model_not_found", message: "Model retired" } }),
+        { kind: "refusal", message: '400 {"error":{"code":"model_not_found","message":"Model retired"}}' },
+    ],
+] as const)("the retry probe reads the upstream failure inside the auth wrapper (%s)", async (cause, expected) => {
+    const body = wrapped(cause);
+    const endpoint = { baseUrl: "http://127.0.0.1:8789", authToken: "token", model: "test" };
+    const found = await probeRoutedEndpoint(endpoint, {
+        fetchFn: Object.assign(async () => new Response(body, { status: 503 }), { preconnect: fetch.preconnect }),
+    });
+    expect(found).toEqual(expected);
+    expect(routedRefusal(body)).toBe(expected.kind === "refusal" ? expected.message : undefined);
 });
