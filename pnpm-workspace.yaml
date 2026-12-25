@@ -192,19 +192,19 @@ minimumReleaseAgeExclude:
   - monaco-editor-core@0.57.0
   - "@muse-code/sdk@1.4.25"
   - marked@18.1.0
-  - "@oven/bun-darwin-aarch64@1.4.5"
-  - "@oven/bun-darwin-x64@1.4.5"
-  - "@oven/bun-freebsd-aarch64@1.4.5"
-  - "@oven/bun-freebsd-x64@1.4.5"
-  - "@oven/bun-linux-aarch64-android@1.4.5"
-  - "@oven/bun-linux-aarch64-musl@1.4.5"
-  - "@oven/bun-linux-aarch64@1.4.5"
-  - "@oven/bun-linux-x64-android@1.4.5"
-  - "@oven/bun-linux-x64-musl@1.4.5"
-  - "@oven/bun-linux-x64@1.4.5"
-  - "@oven/bun-windows-aarch64@1.4.5"
-  - "@oven/bun-windows-x64@1.4.5"
-  - bun@1.4.5
+  - "@oven/bun-darwin-aarch64@1.5.0"
+  - "@oven/bun-darwin-x64@1.5.0"
+  - "@oven/bun-freebsd-aarch64@1.5.0"
+  - "@oven/bun-freebsd-x64@1.5.0"
+  - "@oven/bun-linux-aarch64-android@1.5.0"
+  - "@oven/bun-linux-aarch64-musl@1.5.0"
+  - "@oven/bun-linux-aarch64@1.5.0"
+  - "@oven/bun-linux-x64-android@1.5.0"
+  - "@oven/bun-linux-x64-musl@1.5.0"
+  - "@oven/bun-linux-x64@1.5.0"
+  - "@oven/bun-windows-aarch64@1.5.0"
+  - "@oven/bun-windows-x64@1.5.0"
+  - bun@1.5.0
   - music-metadata@12.3.2
   - "@cursor/sdk-darwin-arm64@1.5.5"
   - "@cursor/sdk-darwin-x64@1.5.5"
@@ -356,7 +356,7 @@ catalog:
   # the whole of the 7.x line — so the pin looks provisional but is in fact the newest published build.
   baileys: 7.0.0-rc14
   better-auth: 1.7.12
-  bun: 1.4.5
+  bun: 1.5.0
   chokidar: 6.0.0
   croner: 10.0.1
   discord.js: 14.27.0
