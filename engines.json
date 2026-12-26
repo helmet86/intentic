@@ -31,31 +31,31 @@
     },
     "engines": {
         "claude": {
-            "blessed": "0.3.337",
+            "blessed": "0.3.358",
             "notes": "npm @anthropic-ai/claude-agent-sdk; ships as Claude Code 2.1.x sharing this version's last component, which is the number the API states its floors in."
         },
         "codex": {
-            "blessed": "0.174.0",
+            "blessed": "0.180.0",
             "notes": "npm @openai/codex, pinned to @openai/codex-sdk's own dependency."
         },
         "cursor": {
-            "blessed": "1.5.5",
+            "blessed": "1.7.0",
             "notes": "npm @cursor/sdk. Never baked into a published image: its licence grants no redistribution."
         },
         "devin": {
-            "blessed": "3000.16.16",
+            "blessed": "3000.18.13",
             "notes": "npm devin, Cognition's Devin CLI, spawned as `devin acp` for Devin turns. Never baked into a published image: its licence grants no redistribution."
         },
         "grok-build": {
-            "blessed": "1.0.106",
+            "blessed": "1.0.116",
             "notes": "xAI's Grok Build CLI (`grok`), Apache-2.0 source, fetched as xAI's own build from https://x.ai/cli; spawned as `grok agent stdio` for Grok turns on its own loop."
         },
         "kimi": {
-            "blessed": "2.9.1",
+            "blessed": "2.11.0",
             "notes": "npm @moonshot-ai/kimi-code, Moonshot's Kimi Code CLI (MIT); spawned as `kimi acp` for Kimi turns on its own loop."
         },
         "muse": {
-            "blessed": "1.4.25-R9361.1",
+            "blessed": "1.5.5-R11585.1",
             "notes": "Meta's Muse Code CLI from its own download host, spawned as `muse serve` for Muse turns; its build number pairs with @muse-code/sdk 1.4.6. Never baked into a published image: Meta grants no redistribution."
         },
         "opencode": {
@@ -64,14 +64,14 @@
             "notes": "npm opencode-ai, the runtime behind Grok turns."
         },
         "opencode-v2": {
-            "blessed": "2.4.6",
+            "blessed": "2.6.7",
             "notes": "npm @opencode/cli, the runtime behind Grok and Gemini turns. Its own key, so released daemons, which drive OpenCode 1, never read a 2.x number."
         },
         "translator": {
-            "blessed": "8.1.18",
+            "blessed": "8.1.38",
             "sha256": {
-                "amd64": "67ee9854c9ce27646a42d9a42d274a463d5120e4824ecf7289a6edb3f9ce7c1c",
-                "aarch64": "917b530a14111b1a27d3f0e24a1623685936bdff324044c2a1bd09b7dabf0301"
+                "amd64": "ed473af2e2a0e6f5cc36316dc7c4a8bde63883672d45c4aa46053c8006bb993a",
+                "aarch64": "fe4b027680946064e0ac0f7057baa16760dbf2f637e0b88d80e29e42e57059f2"
             },
             "notes": "CLIProxyAPI GitHub release, the subscription translator behind Gemini, Kimi and ChatGPT turns."
         }
